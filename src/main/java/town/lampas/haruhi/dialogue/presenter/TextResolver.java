@@ -83,6 +83,11 @@ public final class TextResolver {
         return isProvided(choice) ? choice.unavailableReason() : resolve(choice.unavailableReason());
     }
 
+    /** A choice's detail: resolved for a static choice, as given for a provider's entry. */
+    Optional<Component> choiceDetail(VisibleChoice choice) {
+        return isProvided(choice) ? choice.detail() : resolve(choice.detail());
+    }
+
     private static boolean isProvided(VisibleChoice choice) {
         return choice.providedIndex() >= 0;
     }

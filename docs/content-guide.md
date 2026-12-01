@@ -323,8 +323,8 @@ Here the night greeting comes first for everyone; by day the player gets `welcom
 | `provider` | none | A choice provider, written like an action: `{"type": "<id>", ...arguments}`. |
 
 A provider expands into any number of choices, generated each time the node is shown. Its choices bring their own
-text, action and target node, and can be grayed out with a reason; the choice's own `text`, `next` and `actions` are
-not used. Its `only_if` still decides whether the provider runs. Haruhi registers no providers itself; other mods can
+text, action and target node, can be grayed out with a reason, and can carry more detail shown on hover; the choice's
+own `text`, `next` and `actions` are not used. Its `only_if` still decides whether the provider runs. Haruhi registers no providers itself; other mods can
 (see the [developer guide](developer-guide.md)). A bundle that names an unregistered provider fails validation.
 
 ### Conditions and actions
@@ -803,7 +803,7 @@ Controls:
 | Left click, Space, Enter or keypad Enter | While a page types: shows all of it. When it has finished: turns to the next page; on the last page, continues when the node has no choices. Holding the key down only shows the page in full: turning a page or continuing takes a new press. |
 | `1` to `9`, top row or keypad | Picks that choice, once the last page has finished. |
 | Left click on a choice | Picks it, once the last page has finished. Before that, the click finishes the page. |
-| Hover a grayed-out choice | Shows its `unavailable_message`. It cannot be picked. |
+| Hover a choice | A grayed-out choice shows its `unavailable_message`, and cannot be picked. A provider's choice can also show more detail, under the message when there is one. |
 | Mouse wheel, Up, Down | Scrolls the choice list when it does not fit. |
 | Escape | Ends the conversation. No actions run. |
 
@@ -836,6 +836,6 @@ client that lacks it (see the [server guide](server-guide.md#which-side-needs-wh
 - A node with no visible choices shows a Continue button. Escape does not close it.
 - A node with choices shows one button per visible choice and a Cancel button that ends the conversation; Escape
   also ends it. A grayed-out choice is a normal-looking button with the `unavailable_message` as its tooltip; clicking
-  it shows the node again.
+  it shows the node again. A provider's detail is in the tooltip too, after the message.
 - There is no headshot, no typing effect, and the node's `animation` does not play. Conditions, actions and flags work
   the same as for everyone else.

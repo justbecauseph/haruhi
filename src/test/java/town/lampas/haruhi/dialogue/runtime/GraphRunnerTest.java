@@ -7,11 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
 import town.lampas.haruhi.content.model.WeightedNext;
 import town.lampas.haruhi.dialogue.api.DialogueAction;
 import town.lampas.haruhi.dialogue.api.DialogueCondition;
+import town.lampas.haruhi.dialogue.api.ProvidedChoice;
 import town.lampas.haruhi.dialogue.runtime.GraphFixtures.FakeFlags;
 import town.lampas.haruhi.network.DialogueChoicePayload;
 
@@ -477,6 +480,26 @@ class GraphRunnerTest {
 
         assertEquals("bye", nodeOf(runner.choose(session, 0)));
         assertEquals(3, flags.get(GraphFixtures.MET));
+    }
+
+    @Test
+    void aProvidedEntrysDetailIsShownWithItEnabledOrNot() {
+        CompiledGraph graph = GraphFixtures.graph("board", GraphFixtures.node("board", "Jobs", null, List.of(
+                GraphFixtures.providing(GraphFixtures.ALWAYS, ctx -> List.of(
+                        new ProvidedChoice(Component.literal("Job one"), true, Optional.empty(), DialogueAction.NONE,
+                                Optional.empty(), Optional.of(Component.literal("Bring paper."))),
+                        new ProvidedChoice(Component.literal("Job two"), false,
+                                Optional.of(Component.literal("Full.")), DialogueAction.NONE, Optional.empty(),
+                                Optional.of(Component.literal("Bring ink."))),
+                        GraphFixtures.entry("Job three", true, null, ctx2 -> {}))),
+                GraphFixtures.choice("Back", GraphFixtures.ALWAYS, null))));
+        DialogueSession session = GraphFixtures.session(1, graph, new FakeFlags(), 1, 7);
+
+        List<VisibleChoice> shown = shown(runner.start(session)).choices();
+        assertEquals(Optional.of("Bring paper."), shown.get(0).detail().map(Component::getString));
+        assertEquals(Optional.of("Bring ink."), shown.get(1).detail().map(Component::getString));
+        assertEquals(Optional.empty(), shown.get(2).detail(), "an entry made without a detail has none");
+        assertEquals(Optional.empty(), shown.get(3).detail(), "a static choice has no detail");
     }
 
     @Test

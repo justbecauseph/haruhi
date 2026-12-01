@@ -94,6 +94,22 @@ class DialogueNodePayloadsTest {
     }
 
     @Test
+    void aProviderEntrysDetailIsSentAsGivenAndAStaticChoiceHasNone() {
+        DialogueNode node = new DialogueNode("hello", Optional.of(GREETER), Optional.of(Component.literal("Hi.")),
+                Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(), List.of());
+        VisibleChoice provided = new VisibleChoice(1, 0, Component.literal("Entry"), true, Optional.empty(), List.of(),
+                Optional.empty(), Optional.of(Component.literal("Bring paper.")));
+        PresentedNode presented = new PresentedNode(GRAPH, node, List.of(choice(0, -1, "Stay", true, "unused"), provided));
+
+        DialogueNodePayload payload =
+                DialogueNodePayloads.node(session(profile(Optional.empty())), presented, MARKING);
+
+        assertEquals(Optional.empty(), payload.choices().get(0).detail(), "a static choice's detail");
+        assertEquals(Optional.of("Bring paper."), payload.choices().get(1).detail().map(Component::getString),
+                "a provider entry's detail is not resolved");
+    }
+
+    @Test
     void aSpeakerProfileWithoutAPortraitGivesNoPortrait() {
         DialogueNodePayload payload = DialogueNodePayloads.node(
                 session(profile(Optional.empty())),

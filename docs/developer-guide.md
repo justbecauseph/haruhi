@@ -250,9 +250,9 @@ Every payload type is registered on both sides by `HaruhiNetworking.registerPayl
 | `haruhi:dialogue_choice` | client to server | `sessionId` varint, `nodeId` string, `choiceIndex` varint (`-1` = continue) | the player picks a choice or continues |
 | `haruhi:dialogue_dismiss` | client to server | `sessionId` varint | the player presses Escape; the session ends and no action runs |
 
-`ChoiceView` is `index` varint, `text` component, `enabled` boolean, `unavailableReason` optional component. Hidden
-choices are left out of the list. Grayed-out choices stay in it with `enabled` false, so the indices after them do not
-move when they become available. `speakerEntityId` is set only when the entity the player talks to (an NPC, or a
+`ChoiceView` is `index` varint, `text` component, `enabled` boolean, `unavailableReason` optional component, `detail`
+optional component. Hidden choices are left out of the list. Grayed-out choices stay in it with `enabled` false, so the
+indices after them do not move when they become available. `speakerEntityId` is set only when the entity the player talks to (an NPC, or a
 bound entity) is the node's speaker. `portrait` is the node's portrait, else the speaker profile's.
 
 A client without the `haruhi:dialogue_node` channel gets vanilla dialogs instead (`dialogue.presenter.VanillaDialogs`):
@@ -471,14 +471,17 @@ A provider choice is a choice with `provider` instead of `text`. Its `only_if` c
 when they fail, none of its entries are shown, grayed out or not. Its `actions` are parsed but never run.
 
 `ProvidedChoice(Component text, boolean enabled, Optional<Component> unavailableReason, DialogueAction onChoose,
-Optional<String> next)`:
+Optional<String> next, Optional<Component> detail)`, or the same without `detail`:
 
 - `enabled` false shows the entry grayed out with `unavailableReason`. Its `onChoose` never runs.
 - `onChoose` runs when the player picks the entry, after the server has run the provider again and found an enabled
   entry with the same text at the same position. Return entries in a stable order, and keep their text stable between
   showing the node and the pick, or the pick only shows the node again.
 - `next` is the node entered afterwards. Empty ends the conversation, unless `onChoose` moved or ended it.
-- `text` and `unavailableReason` are sent as given. Bundle text is resolved for the player at gamemaster permission
+- `detail` is shown when the player hovers the entry, enabled or grayed out; on a grayed-out entry it follows the
+  `unavailableReason` after a blank line. The screen wraps it, so it can run to a few sentences. Use it for what the
+  player should know before picking. It is not part of the text a pick is matched by.
+- `text`, `unavailableReason` and `detail` are sent as given. Bundle text is resolved for the player at gamemaster permission
   (see the content guide), but entry text is not, because a provider may build it from player-made text such as an
   item's custom name, and resolving that at gamemaster permission would let a player read other players' data. If an
   entry needs a score or selector, resolve it in the provider at a permission you choose.

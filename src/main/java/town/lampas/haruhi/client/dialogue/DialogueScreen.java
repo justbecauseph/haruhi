@@ -55,6 +55,8 @@ public final class DialogueScreen extends Screen {
     private static final int CHOICE_INSET = 6;
     /** The space between the lowest choice row and the box. */
     private static final int CHOICE_GAP = 8;
+    /** The widest a choice's hover text wraps to, in pixels. */
+    private static final int TOOLTIP_WIDTH = 200;
     /** The space between the page indicator and the hint left of it. */
     private static final int INDICATOR_GAP = 8;
 
@@ -297,6 +299,24 @@ public final class DialogueScreen extends Screen {
         }
     }
 
+    /**
+     * A choice's hover text: the reason on a grayed-out choice, then its detail, each wrapped to
+     * {@link #TOOLTIP_WIDTH} with a blank line between them. Empty when it has neither.
+     */
+    private List<FormattedCharSequence> tooltipOf(ChoiceView choice) {
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        Optional<Component> reason = choice.enabled() ? Optional.empty() : choice.unavailableReason();
+        for (Optional<Component> part : List.of(reason, choice.detail())) {
+            if (part.isPresent()) {
+                if (!lines.isEmpty()) {
+                    lines.add(FormattedCharSequence.EMPTY);
+                }
+                lines.addAll(font.split(part.get(), TOOLTIP_WIDTH));
+            }
+        }
+        return lines;
+    }
+
     /** The choices, once the last page is on screen. */
     private void drawChoices(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         choiceRows.clear();
@@ -338,8 +358,11 @@ public final class DialogueScreen extends Screen {
                 graphics.text(font, fitted.getFirst(), left + CHOICE_INSET, textY, color);
             }
 
-            if (hovered && !choice.enabled() && choice.unavailableReason().isPresent()) {
-                graphics.setTooltipForNextFrame(font, choice.unavailableReason().get(), mouseX, mouseY);
+            if (hovered) {
+                List<FormattedCharSequence> tooltip = tooltipOf(choice);
+                if (!tooltip.isEmpty()) {
+                    graphics.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+                }
             }
         }
         // Arrows beside the list when choices are scrolled out of view above or below it.

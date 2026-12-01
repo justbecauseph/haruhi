@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.server.dialog.ActionButton;
 import net.minecraft.server.dialog.action.Action;
 import net.minecraft.server.dialog.action.StaticAction;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import town.lampas.haruhi.content.model.ContentBundle;
 import town.lampas.haruhi.dialogue.runtime.DialogueSession;
@@ -17,9 +20,37 @@ import town.lampas.haruhi.dialogue.runtime.VisibleChoice;
 
 class VanillaDialogsTest {
 
+    /** Building a dialog needs the registries, so this class does not rely on another test having booted them. */
+    @BeforeAll
+    static void boot() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
     private static VisibleChoice choice(int index, boolean enabled) {
         return new VisibleChoice(index, -1, Component.literal("Choice " + index), enabled,
                 enabled ? Optional.empty() : Optional.of(Component.literal("Not yet")), List.of(), Optional.empty());
+    }
+
+    private static VisibleChoice provided(boolean enabled, String reason, String detail) {
+        return new VisibleChoice(0, 0, Component.literal("Entry"), enabled,
+                Optional.ofNullable(reason).map(Component::literal), List.of(), Optional.empty(),
+                Optional.ofNullable(detail).map(Component::literal));
+    }
+
+    private static Optional<String> tooltipOf(VisibleChoice choice) {
+        return VanillaDialogs.tooltip(choice, TextResolver.AS_WRITTEN).map(Component::getString);
+    }
+
+    @Test
+    void theTooltipIsTheReasonWhenGrayedOutThenTheDetail() {
+        assertEquals(Optional.of("Bring paper."), tooltipOf(provided(true, null, "Bring paper.")),
+                "an enabled entry shows its detail");
+        assertEquals(Optional.of("Full.\n\nBring paper."),tooltipOf(provided(false, "Full.", "Bring paper.")),
+                "a grayed-out entry shows the reason, a blank line, then the detail");
+        assertEquals(Optional.of("Full."), tooltipOf(provided(false, "Full.", null)), "a reason alone");
+        assertEquals(Optional.empty(), tooltipOf(provided(true, "unused", null)),
+                "an enabled entry with no detail has no tooltip, even with a reason");
     }
 
     private static ClickEvent.Custom clickOf(ActionButton button) {

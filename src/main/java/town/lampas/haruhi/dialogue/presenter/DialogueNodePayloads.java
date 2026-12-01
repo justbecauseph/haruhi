@@ -22,7 +22,8 @@ final class DialogueNodePayloads {
         List<ChoiceView> views = new ArrayList<>(presented.choices().size());
         for (int index = 0; index < presented.choices().size(); index++) {
             VisibleChoice choice = presented.choices().get(index);
-            views.add(new ChoiceView(index, text.choiceText(choice), choice.enabled(), text.choiceReason(choice)));
+            views.add(new ChoiceView(index, text.choiceText(choice), choice.enabled(), text.choiceReason(choice),
+                    text.choiceDetail(choice)));
         }
         return new DialogueNodePayload(
                 session.id(),

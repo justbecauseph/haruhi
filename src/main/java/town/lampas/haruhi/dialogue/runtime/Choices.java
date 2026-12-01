@@ -48,7 +48,7 @@ final class Choices {
             List<DialogueAction> actions =
                     entry.enabled() ? List.of(entry.onChoose()) : List.of();
             visible.add(new VisibleChoice(choiceIndex, providedIndex, entry.text(), entry.enabled(),
-                    entry.unavailableReason(), actions, entry.next()));
+                    entry.unavailableReason(), actions, entry.next(), entry.detail()));
         }
     }
 

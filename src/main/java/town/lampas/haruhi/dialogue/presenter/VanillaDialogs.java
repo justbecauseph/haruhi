@@ -108,10 +108,18 @@ public final class VanillaDialogs {
     static ActionButton choiceButton(
             DialogueSession session, String node, int index, VisibleChoice choice, TextResolver resolver) {
         CommonButtonData data = new CommonButtonData(
-                resolver.choiceText(choice),
-                choice.enabled() ? Optional.empty() : resolver.choiceReason(choice),
-                CommonButtonData.DEFAULT_WIDTH);
+                resolver.choiceText(choice), tooltip(choice, resolver), CommonButtonData.DEFAULT_WIDTH);
         return new ActionButton(data, Optional.<Action>of(click(CHOICE_CLICK, session.id(), node, index)));
+    }
+
+    /** The button's tooltip: the reason on a grayed-out choice, then the detail, a blank line between them. */
+    static Optional<Component> tooltip(VisibleChoice choice, TextResolver resolver) {
+        Optional<Component> reason = choice.enabled() ? Optional.empty() : resolver.choiceReason(choice);
+        Optional<Component> detail = resolver.choiceDetail(choice);
+        if (reason.isPresent() && detail.isPresent()) {
+            return Optional.of(Component.empty().append(reason.get()).append("\n\n").append(detail.get()));
+        }
+        return reason.or(() -> detail);
     }
 
     private static StaticAction click(Identifier id, int sessionId, String node, int index) {

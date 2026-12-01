@@ -13,6 +13,7 @@ import town.lampas.haruhi.dialogue.api.DialogueAction;
  * @param providedIndex the position of the entry in the choice's provider, or -1 for a static choice
  * @param actions the actions to run on pick; empty when disabled
  * @param next the node to move to after the actions, unless they moved or ended the conversation
+ * @param detail a provider entry's detail, shown on hover; always empty for a static choice
  */
 public record VisibleChoice(
         int choiceIndex,
@@ -21,10 +22,23 @@ public record VisibleChoice(
         boolean enabled,
         Optional<Component> unavailableReason,
         List<DialogueAction> actions,
-        Optional<String> next) {
+        Optional<String> next,
+        Optional<Component> detail) {
 
     public VisibleChoice {
         actions = List.copyOf(actions);
+    }
+
+    /** A choice with no detail. */
+    public VisibleChoice(
+            int choiceIndex,
+            int providedIndex,
+            Component text,
+            boolean enabled,
+            Optional<Component> unavailableReason,
+            List<DialogueAction> actions,
+            Optional<String> next) {
+        this(choiceIndex, providedIndex, text, enabled, unavailableReason, actions, next, Optional.empty());
     }
 
     /** True when both name the same choice or provided entry, with the same text. */
