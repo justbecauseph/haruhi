@@ -38,7 +38,7 @@ final class BundleReader {
     static final Set<String> NPC_KEYS =
             Set.of("name", "model", "texture", "animations", "portrait", "dialogue", "scale", "map_marker", "nameplate");
     /** The keys an NPC {@code map_marker} object may have. Any other key is an error. */
-    static final Set<String> MAP_MARKER_KEYS = Set.of("enabled", "label", "color");
+    static final Set<String> MAP_MARKER_KEYS = Set.of("enabled", "label", "color", "icon", "item");
     /** The keys an NPC {@code nameplate} object may have. Any other key is an error. */
     static final Set<String> NAMEPLATE_KEYS = Set.of("visibility", "subtitle", "show_subtitle", "color");
 
@@ -329,13 +329,20 @@ final class BundleReader {
         boolean enabled = fields.optional("enabled", JsonValues::bool).orElse(true);
         Optional<Component> label = fields.optional("label", JsonValues.text(ops));
         Optional<Integer> color = fields.optional("color", JsonValues::hexColor);
+        Optional<Identifier> icon = fields.optional("icon", JsonValues::identifier);
+        Optional<Identifier> item = fields.optional("item", JsonValues::identifier);
+        if (icon.isPresent() && item.isPresent()) {
+            fields.add("cannot set both 'icon' and 'item'");
+        }
         if (problems.count() > mark) {
             return Optional.empty();
         }
         return Optional.of(new NpcMapMarker(
                 enabled,
                 label,
-                color.map(OptionalInt::of).orElseGet(OptionalInt::empty)));
+                color.map(OptionalInt::of).orElseGet(OptionalInt::empty),
+                icon,
+                item));
     }
 
     private static Optional<NpcNameplate> readNameplate(

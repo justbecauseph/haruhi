@@ -2,9 +2,12 @@ package town.lampas.haruhi.client.xaero;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +25,9 @@ import town.lampas.haruhi.network.NpcMarkersPayload;
 class NpcMarkerStyleTest {
     private static final Identifier PORTRAIT = Identifier.fromNamespaceAndPath("haruhi", "textures/portrait/clerk.png");
     private static final Identifier SKIN = Identifier.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/steve.png");
+    private static final Identifier CUSTOM_ICON =
+            Identifier.fromNamespaceAndPath("haruhi", "textures/gui/map_icon/guild.png");
+    private static final Identifier ITEM_EMERALD = Identifier.withDefaultNamespace("emerald");
 
     @BeforeAll
     static void boot() {
@@ -29,7 +35,11 @@ class NpcMarkerStyleTest {
         Bootstrap.bootStrap();
     }
 
-    private static NpcMarkersPayload.Entry entry(Optional<Identifier> portrait, boolean humanoid) {
+    private static NpcMarkersPayload.Entry entry(
+            Optional<Identifier> portrait,
+            boolean humanoid,
+            Optional<Identifier> icon,
+            Optional<Identifier> item) {
         return new NpcMarkersPayload.Entry(
                 UUID.fromString("00000000-0000-0000-0000-000000000001"),
                 Identifier.fromNamespaceAndPath("haruhi", "clerk"),
@@ -41,7 +51,50 @@ class NpcMarkerStyleTest {
                 portrait,
                 SKIN,
                 humanoid,
-                0xFFD27F);
+                0xFFD27F,
+                icon,
+                item);
+    }
+
+    private static NpcMarkersPayload.Entry entry(Optional<Identifier> portrait, boolean humanoid) {
+        return entry(portrait, humanoid, Optional.empty(), Optional.empty());
+    }
+
+    @Test
+    void prefersCustomIconThenItemIconBeforePortraitHumanoidFaceAndPin() {
+        Set<Identifier> assets = Set.of(CUSTOM_ICON, PORTRAIT, SKIN);
+        Set<Identifier> items = Set.of(ITEM_EMERALD);
+
+        NpcMarkerStyle.ResolvedIcon customResolved = NpcMarkerStyle.resolve(
+                entry(Optional.of(PORTRAIT), true, Optional.of(CUSTOM_ICON), Optional.empty()),
+                assets::contains,
+                items::contains);
+        assertEquals(NpcMarkerStyle.IconKind.CUSTOM_ICON, customResolved.kind());
+        assertEquals(CUSTOM_ICON, customResolved.texture());
+        assertNull(customResolved.itemId());
+        assertEquals(0xFFFFD27F, customResolved.argbBorder());
+
+        NpcMarkerStyle.ResolvedIcon itemResolved = NpcMarkerStyle.resolve(
+                entry(Optional.of(PORTRAIT), true, Optional.empty(), Optional.of(ITEM_EMERALD)),
+                assets::contains,
+                items::contains);
+        assertEquals(NpcMarkerStyle.IconKind.ITEM_ICON, itemResolved.kind());
+        assertNull(itemResolved.texture());
+        assertEquals(ITEM_EMERALD, itemResolved.itemId());
+
+        // Missing custom icon falls through to portrait / humanoid face / pin.
+        NpcMarkerStyle.ResolvedIcon missingCustom = NpcMarkerStyle.resolve(
+                entry(Optional.of(PORTRAIT), true, Optional.of(CUSTOM_ICON), Optional.empty()),
+                Set.of(PORTRAIT, SKIN)::contains,
+                items::contains);
+        assertEquals(NpcMarkerStyle.IconKind.PORTRAIT, missingCustom.kind());
+
+        // Missing item falls through to portrait / humanoid face / pin.
+        NpcMarkerStyle.ResolvedIcon missingItem = NpcMarkerStyle.resolve(
+                entry(Optional.empty(), false, Optional.empty(), Optional.of(ITEM_EMERALD)),
+                assets::contains,
+                id -> false);
+        assertEquals(NpcMarkerStyle.IconKind.PIN, missingItem.kind());
     }
 
     @Test
@@ -97,7 +150,9 @@ class NpcMarkerStyleTest {
                 Optional.of(PORTRAIT),
                 SKIN,
                 true,
-                0xFFD27F);
+                0xFFD27F,
+                Optional.empty(),
+                Optional.of(ITEM_EMERALD));
         NpcMarkersPayload payload = new NpcMarkersPayload(
                 List.of(clerk),
                 List.of(overworld, nether),
@@ -109,20 +164,47 @@ class NpcMarkerStyleTest {
                         new NpcMarkersPayload.Placement(new UUID(0, 5), 0, 1, 50, 64, 50)));
 
         AtomicInteger assetChecks = new AtomicInteger();
+        AtomicInteger itemChecks = new AtomicInteger();
         Set<Identifier> assetsWithPortrait = Set.of(PORTRAIT, SKIN);
-        Map<Identifier, List<NpcMarkerStyle.ResolvedMarker>> firstPass = NpcMarkerStyle.indexPayload(payload, id -> {
-            assetChecks.incrementAndGet();
-            return assetsWithPortrait.contains(id);
-        });
-        assertEquals(1, assetChecks.get());
+        Map<Identifier, List<NpcMarkerStyle.ResolvedMarker>> firstPass = NpcMarkerStyle.indexPayload(
+                payload,
+                id -> {
+                    assetChecks.incrementAndGet();
+                    return assetsWithPortrait.contains(id);
+                },
+                id -> {
+                    itemChecks.incrementAndGet();
+                    return id.equals(ITEM_EMERALD);
+                });
+        assertEquals(0, assetChecks.get());
+        assertEquals(1, itemChecks.get());
         assertEquals(4, firstPass.get(overworld).size());
         assertEquals(1, firstPass.get(nether).size());
-        assertEquals(NpcMarkerStyle.IconKind.PORTRAIT, firstPass.get(overworld).getFirst().icon().kind());
+        assertEquals(NpcMarkerStyle.IconKind.ITEM_ICON, firstPass.get(overworld).getFirst().icon().kind());
 
         Set<Identifier> assetsWithoutPortrait = Set.of(SKIN);
         Map<Identifier, List<NpcMarkerStyle.ResolvedMarker>> reloaded =
-                NpcMarkerStyle.indexPayload(payload, assetsWithoutPortrait::contains);
+                NpcMarkerStyle.indexPayload(payload, assetsWithoutPortrait::contains, id -> false);
         assertEquals(NpcMarkerStyle.IconKind.HUMANOID_FACE, reloaded.get(overworld).getFirst().icon().kind());
+    }
+
+    @Test
+    void curatedBuiltInMapIconsExistAsPngResources() throws IOException {
+        List<String> icons = List.of(
+                "guild", "quest", "shop", "speech", "smith", "potion", "inn", "book", "sword", "crown", "compass",
+                "chest");
+        for (String name : icons) {
+            String resource = "assets/haruhi/textures/gui/map_icon/" + name + ".png";
+            try (InputStream in = NpcMarkerStyleTest.class.getClassLoader().getResourceAsStream(resource)) {
+                assertNotNull(in, () -> "Missing map icon resource: " + resource);
+                byte[] header = in.readNBytes(8);
+                assertEquals(8, header.length, () -> "Short PNG header in " + resource);
+                assertEquals((byte) 0x89, header[0]);
+                assertEquals((byte) 'P', header[1]);
+                assertEquals((byte) 'N', header[2]);
+                assertEquals((byte) 'G', header[3]);
+            }
+        }
     }
 
     @Test

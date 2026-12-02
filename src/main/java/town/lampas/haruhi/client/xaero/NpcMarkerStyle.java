@@ -26,17 +26,21 @@ final class NpcMarkerStyle {
 
     static final int OUTER_SHADOW_COLOR = 0xCC0E0D0C;
     static final int HOVER_OUTLINE_COLOR = 0xFFFFFFFF;
+    static final int ICON_BACKDROP_COLOR = 0xDD1A1816;
     static final int PIN_CENTER_COLOR = 0xFFFFF3C4;
 
     private NpcMarkerStyle() {}
 
     enum IconKind {
+        CUSTOM_ICON,
+        ITEM_ICON,
         PORTRAIT,
         HUMANOID_FACE,
         PIN
     }
 
-    record ResolvedIcon(IconKind kind, @Nullable Identifier texture, int argbBorder) {}
+    record ResolvedIcon(
+            IconKind kind, @Nullable Identifier texture, @Nullable Identifier itemId, int argbBorder) {}
 
     record ResolvedMarker(NpcMarkersPayload.Entry entry, ResolvedIcon icon) {}
 
@@ -54,33 +58,74 @@ final class NpcMarkerStyle {
     /**
      * Resolves which icon to draw for a marker:
      * <ol>
+     *   <li>explicit custom map {@code icon} texture when present and available in loaded resource packs;</li>
+     *   <li>explicit Minecraft {@code item} sprite when present and registered in the item registry;</li>
      *   <li>the NPC's 2D {@code portrait} when present and available in loaded resource packs;</li>
      *   <li>the 8×8 humanoid face (with hat layer) when the NPC uses the default humanoid model and its skin exists;</li>
      *   <li>otherwise a colored pin fallback.</li>
      * </ol>
      */
     static ResolvedIcon resolve(NpcMarkersPayload.Entry entry, Predicate<Identifier> resourceExists) {
-        return resolve(entry.portrait(), entry.humanoid(), entry.texture(), entry.color(), resourceExists);
+        return resolve(entry, resourceExists, id -> false);
+    }
+
+    static ResolvedIcon resolve(
+            NpcMarkersPayload.Entry entry,
+            Predicate<Identifier> resourceExists,
+            Predicate<Identifier> itemExists) {
+        return resolve(
+                entry.icon(),
+                entry.item(),
+                entry.portrait(),
+                entry.humanoid(),
+                entry.texture(),
+                entry.color(),
+                resourceExists,
+                itemExists);
     }
 
     static ResolvedIcon resolve(NpcMarkersPayload.ProfileVisual profile, Predicate<Identifier> resourceExists) {
-        return resolve(profile.portrait(), profile.humanoid(), profile.texture(), profile.color(), resourceExists);
+        return resolve(profile, resourceExists, id -> false);
+    }
+
+    static ResolvedIcon resolve(
+            NpcMarkersPayload.ProfileVisual profile,
+            Predicate<Identifier> resourceExists,
+            Predicate<Identifier> itemExists) {
+        return resolve(
+                profile.icon(),
+                profile.item(),
+                profile.portrait(),
+                profile.humanoid(),
+                profile.texture(),
+                profile.color(),
+                resourceExists,
+                itemExists);
     }
 
     private static ResolvedIcon resolve(
+            Optional<Identifier> icon,
+            Optional<Identifier> item,
             Optional<Identifier> portrait,
             boolean humanoid,
             Identifier texture,
             int color,
-            Predicate<Identifier> resourceExists) {
+            Predicate<Identifier> resourceExists,
+            Predicate<Identifier> itemExists) {
         int border = opaqueColor(color);
+        if (icon.isPresent() && resourceExists.test(icon.get())) {
+            return new ResolvedIcon(IconKind.CUSTOM_ICON, icon.get(), null, border);
+        }
+        if (item.isPresent() && itemExists.test(item.get())) {
+            return new ResolvedIcon(IconKind.ITEM_ICON, null, item.get(), border);
+        }
         if (portrait.isPresent() && resourceExists.test(portrait.get())) {
-            return new ResolvedIcon(IconKind.PORTRAIT, portrait.get(), border);
+            return new ResolvedIcon(IconKind.PORTRAIT, portrait.get(), null, border);
         }
         if (humanoid && resourceExists.test(texture)) {
-            return new ResolvedIcon(IconKind.HUMANOID_FACE, texture, border);
+            return new ResolvedIcon(IconKind.HUMANOID_FACE, texture, null, border);
         }
-        return new ResolvedIcon(IconKind.PIN, null, border);
+        return new ResolvedIcon(IconKind.PIN, null, null, border);
     }
 
     /**
@@ -89,13 +134,20 @@ final class NpcMarkerStyle {
      */
     static Map<Identifier, List<ResolvedMarker>> indexPayload(
             NpcMarkersPayload payload, Predicate<Identifier> resourceExists) {
+        return indexPayload(payload, resourceExists, id -> false);
+    }
+
+    static Map<Identifier, List<ResolvedMarker>> indexPayload(
+            NpcMarkersPayload payload,
+            Predicate<Identifier> resourceExists,
+            Predicate<Identifier> itemExists) {
         if (payload.placements().isEmpty()) {
             return Map.of();
         }
         List<NpcMarkersPayload.ProfileVisual> profiles = payload.profiles();
         ResolvedIcon[] resolvedIcons = new ResolvedIcon[profiles.size()];
         for (int i = 0; i < profiles.size(); i++) {
-            resolvedIcons[i] = resolve(profiles.get(i), resourceExists);
+            resolvedIcons[i] = resolve(profiles.get(i), resourceExists, itemExists);
         }
 
         List<Identifier> dimensions = payload.dimensions();

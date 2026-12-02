@@ -136,6 +136,10 @@ class BundleSchemaTest {
                 valid("empty map_marker object", bundle -> npc(bundle).add("map_marker", new JsonObject())),
                 valid("map_marker with enabled, label, and color", bundle ->
                         npc(bundle).add("map_marker", element("{\"enabled\": true, \"label\": \"Guild Clerk\", \"color\": \"#FFD27F\"}"))),
+                valid("map_marker with icon", bundle ->
+                        npc(bundle).add("map_marker", element("{\"icon\": \"haruhi:textures/gui/map_icon/guild.png\"}"))),
+                valid("map_marker with item", bundle ->
+                        npc(bundle).add("map_marker", element("{\"item\": \"minecraft:emerald\"}"))),
                 valid("map_marker with enabled false", bundle ->
                         npc(bundle).add("map_marker", element("{\"enabled\": false}"))),
                 valid("empty nameplate object", bundle -> npc(bundle).add("nameplate", new JsonObject())),
@@ -173,8 +177,14 @@ class BundleSchemaTest {
                         npc(bundle).add("map_marker", element("{\"color\": \"red\"}"))),
                 invalid("map_marker with enabled as a string", bundle ->
                         npc(bundle).add("map_marker", element("{\"enabled\": \"yes\"}"))),
+                invalid("map_marker with invalid icon id", bundle ->
+                        npc(bundle).add("map_marker", element("{\"icon\": \"Not An Id\"}"))),
+                invalid("map_marker with invalid item id", bundle ->
+                        npc(bundle).add("map_marker", element("{\"item\": \"Not An Id\"}"))),
+                invalid("map_marker with both icon and item", bundle ->
+                        npc(bundle).add("map_marker", element("{\"icon\": \"haruhi:textures/gui/map_icon/guild.png\", \"item\": \"minecraft:emerald\"}"))),
                 invalid("map_marker with unknown key", bundle ->
-                        npc(bundle).add("map_marker", element("{\"icon\": \"star\"}"))),
+                        npc(bundle).add("map_marker", element("{\"shape\": \"star\"}"))),
                 invalid("nameplate as a boolean", bundle -> npc(bundle).addProperty("nameplate", true)),
                 invalid("nameplate with invalid visibility", bundle ->
                         npc(bundle).add("nameplate", element("{\"visibility\": \"nearby\"}"))),

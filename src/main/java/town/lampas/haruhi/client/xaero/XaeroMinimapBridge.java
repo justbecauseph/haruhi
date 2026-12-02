@@ -1,10 +1,12 @@
 package town.lampas.haruhi.client.xaero;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import java.util.NoSuchElementException;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import town.lampas.haruhi.network.NpcMarkersPayload;
@@ -25,7 +27,7 @@ import xaero.lib.client.graphics.XaeroBufferProvider;
  */
 final class XaeroMinimapBridge {
     private static final int RENDER_ORDER = 120;
-    private static final int BOX_HALF = 6;
+    private static final int BOX_HALF = 7;
     private static boolean registered;
 
     private XaeroMinimapBridge() {}
@@ -273,28 +275,59 @@ final class XaeroMinimapBridge {
             if (outOfBounds) {
                 return false;
             }
-            NpcMarkerStyle.ResolvedIcon icon = marker.icon();
-            switch (icon.kind()) {
-                case PORTRAIT -> {
-                    graphics.fill(-6, -6, 6, 6, NpcMarkerStyle.OUTER_SHADOW_COLOR);
-                    graphics.fill(-5, -5, 5, 5, icon.argbBorder());
-                    graphics.blit(icon.texture(), -4, -4, 0, 0, 8, 8, 1, 1, 1, RenderPipelines.GUI_TEXTURED);
+            PoseStack pose = graphics.pose();
+            pose.pushPose();
+            try {
+                pose.translate(partialX, partialY, 0.0);
+                pose.scale(scale, scale, 1.0F);
+                NpcMarkerStyle.ResolvedIcon icon = marker.icon();
+                switch (icon.kind()) {
+                    case CUSTOM_ICON -> {
+                        drawBadgeFrame(graphics, icon.argbBorder(), true);
+                        graphics.blit(icon.texture(), -5, -5, 0, 0, 10, 10, 1, 1, 1, RenderPipelines.GUI_TEXTURED);
+                    }
+                    case ITEM_ICON -> {
+                        TextureAtlasSprite sprite =
+                                icon.itemId() == null ? null : NpcMapMarkers.itemSprite(icon.itemId());
+                        if (sprite != null) {
+                            drawBadgeFrame(graphics, icon.argbBorder(), true);
+                            graphics.blit(sprite, -5, -5, 10, 10, RenderPipelines.GUI_TEXTURED);
+                        } else {
+                            drawPin(graphics, marker, icon.argbBorder());
+                        }
+                    }
+                    case PORTRAIT -> {
+                        drawBadgeFrame(graphics, icon.argbBorder(), false);
+                        graphics.blit(icon.texture(), -5, -5, 0, 0, 10, 10, 1, 1, 1, RenderPipelines.GUI_TEXTURED);
+                    }
+                    case HUMANOID_FACE -> {
+                        drawBadgeFrame(graphics, icon.argbBorder(), false);
+                        graphics.blit(icon.texture(), -5, -5, 8, 8, 10, 10, 16, 16, 64, RenderPipelines.GUI_TEXTURED);
+                        graphics.blit(
+                                icon.texture(), -5, -5, 40, 8, 10, 10, 48, 16, 64, RenderPipelines.GUI_TEXTURED);
+                    }
+                    case PIN -> drawPin(graphics, marker, icon.argbBorder());
                 }
-                case HUMANOID_FACE -> {
-                    graphics.fill(-6, -6, 6, 6, NpcMarkerStyle.OUTER_SHADOW_COLOR);
-                    graphics.fill(-5, -5, 5, 5, icon.argbBorder());
-                    graphics.blit(icon.texture(), -4, -4, 8, 8, 8, 8, 16, 16, 64, RenderPipelines.GUI_TEXTURED);
-                    graphics.blit(icon.texture(), -4, -4, 40, 8, 8, 8, 48, 16, 64, RenderPipelines.GUI_TEXTURED);
-                }
-                case PIN -> {
-                    graphics.fill(-5, -5, 5, 5, NpcMarkerStyle.OUTER_SHADOW_COLOR);
-                    graphics.fill(-4, -4, 4, 4, icon.argbBorder());
-                    graphics.fill(
-                            -3, -3, 3, 3, NpcMarkerStyle.darken(marker.entry().color(), 0.55F));
-                    graphics.fill(-2, -2, 2, 2, NpcMarkerStyle.PIN_CENTER_COLOR);
-                }
+            } finally {
+                pose.popPose();
             }
             return true;
+        }
+
+        private static void drawBadgeFrame(MinimapElementGraphics graphics, int borderColor, boolean backdrop) {
+            graphics.fill(-7, -7, 7, 7, NpcMarkerStyle.OUTER_SHADOW_COLOR);
+            graphics.fill(-6, -6, 6, 6, borderColor);
+            if (backdrop) {
+                graphics.fill(-5, -5, 5, 5, NpcMarkerStyle.ICON_BACKDROP_COLOR);
+            }
+        }
+
+        private static void drawPin(
+                MinimapElementGraphics graphics, NpcMarkerStyle.ResolvedMarker marker, int borderColor) {
+            graphics.fill(-6, -6, 6, 6, NpcMarkerStyle.OUTER_SHADOW_COLOR);
+            graphics.fill(-5, -5, 5, 5, borderColor);
+            graphics.fill(-4, -4, 4, 4, NpcMarkerStyle.darken(marker.entry().color(), 0.55F));
+            graphics.fill(-2, -2, 2, 2, NpcMarkerStyle.PIN_CENTER_COLOR);
         }
     }
 }

@@ -30,7 +30,7 @@ class NpcMarkersPayloadTest {
     }
 
     @Test
-    void roundTripsPortraitAndHumanoidMarkers() {
+    void roundTripsPortraitHumanoidCustomIconAndItemMarkers() {
         NpcMarkersPayload original = NpcMarkersPayload.ofEntries(List.of(
                 new NpcMarkersPayload.Entry(
                         UUID.fromString("00000000-0000-0000-0000-000000000011"),
@@ -43,7 +43,9 @@ class NpcMarkersPayloadTest {
                         Optional.of(Identifier.fromNamespaceAndPath("haruhi", "textures/portrait/clerk.png")),
                         Identifier.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/alex.png"),
                         true,
-                        0xFFD27F),
+                        0xFFD27F,
+                        Optional.of(Identifier.fromNamespaceAndPath("haruhi", "textures/gui/map_icon/guild.png")),
+                        Optional.empty()),
                 new NpcMarkersPayload.Entry(
                         UUID.fromString("00000000-0000-0000-0000-000000000012"),
                         Identifier.fromNamespaceAndPath("haruhi", "nether/guide"),
@@ -55,7 +57,9 @@ class NpcMarkersPayloadTest {
                         Optional.empty(),
                         Identifier.fromNamespaceAndPath("haruhi", "textures/entity/guide.png"),
                         false,
-                        0x55D6BE)));
+                        0x55D6BE,
+                        Optional.empty(),
+                        Optional.of(Identifier.withDefaultNamespace("emerald")))));
 
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
         NpcMarkersPayload.STREAM_CODEC.encode(buf, original);
@@ -82,7 +86,9 @@ class NpcMarkersPayloadTest {
                         Optional.of(Identifier.fromNamespaceAndPath("lampas", "textures/portrait/receptionist.png")),
                         Identifier.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/alex.png"),
                         true,
-                        0xFFD27F))
+                        0xFFD27F,
+                        Optional.empty(),
+                        Optional.empty()))
                 .toList();
 
         NpcMarkersPayload payload = NpcMarkersPayload.ofEntries(entries);
@@ -107,7 +113,9 @@ class NpcMarkersPayloadTest {
                 Optional.empty(),
                 Identifier.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/alex.png"),
                 true,
-                0xFFD27F);
+                0xFFD27F,
+                Optional.empty(),
+                Optional.empty());
         Identifier dimension = Identifier.withDefaultNamespace("overworld");
         UUID id = UUID.fromString("00000000-0000-0000-0000-000000000099");
 
@@ -128,6 +136,8 @@ class NpcMarkersPayloadTest {
         Identifier.STREAM_CODEC.encode(malformed, profile.texture());
         net.minecraft.network.codec.ByteBufCodecs.BOOL.encode(malformed, profile.humanoid());
         net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(malformed, profile.color());
+        net.minecraft.network.codec.ByteBufCodecs.optional(Identifier.STREAM_CODEC).encode(malformed, profile.icon());
+        net.minecraft.network.codec.ByteBufCodecs.optional(Identifier.STREAM_CODEC).encode(malformed, profile.item());
         net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(malformed, 1);
         Identifier.STREAM_CODEC.encode(malformed, dimension);
         net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(malformed, 1);

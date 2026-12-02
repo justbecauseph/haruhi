@@ -48,7 +48,14 @@ public final class NpcMarkerSync {
                     boolean humanoid = profile.model().isEmpty();
                     int index = profiles.size();
                     profiles.add(new NpcMarkersPayload.ProfileVisual(
-                            id, label, profile.portrait(), profile.texture(), humanoid, marker.rgbColor()));
+                            id,
+                            label,
+                            profile.portrait(),
+                            profile.texture(),
+                            humanoid,
+                            marker.rgbColor(),
+                            marker.icon(),
+                            marker.item()));
                     return index;
                 });
                 placements.add(new NpcMarkersPayload.Placement(

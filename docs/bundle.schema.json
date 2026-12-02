@@ -90,8 +90,11 @@
       "properties": {
         "enabled": { "type": "boolean", "default": true, "description": "Whether placed copies of this NPC appear on Xaero's World Map and Minimap." },
         "label": { "$ref": "#/$defs/text", "description": "Label shown on map hover. Default: the NPC's name." },
-        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Hex #RRGGBB frame/pin accent color. Default: #FFD27F." }
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Hex #RRGGBB frame/pin accent color. Default: #FFD27F." },
+        "icon": { "$ref": "#/$defs/id", "description": "Texture id of a square 2D map icon, such as haruhi:textures/gui/map_icon/guild.png. Mutually exclusive with item." },
+        "item": { "$ref": "#/$defs/id", "description": "Minecraft item id whose icon is shown on the map, such as minecraft:emerald. Mutually exclusive with icon." }
       },
+      "not": { "required": ["icon", "item"] },
       "additionalProperties": false
     },
 

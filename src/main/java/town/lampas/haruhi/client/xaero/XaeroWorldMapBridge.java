@@ -1,14 +1,19 @@
 package town.lampas.haruhi.client.xaero;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import java.util.NoSuchElementException;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.PreparedRenderType;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import town.lampas.haruhi.network.NpcMarkersPayload;
 import xaero.lib.client.graphics.XaeroBufferProvider;
+import xaero.lib.client.graphics.util.ImmediateRenderUtil;
 import xaero.lib.client.gui.widget.Tooltip;
 import xaero.map.MapProcessor;
 import xaero.map.WorldMap;
@@ -33,8 +38,8 @@ import xaero.map.world.MapWorld;
  */
 final class XaeroWorldMapBridge {
     private static final int RENDER_ORDER = 120;
-    private static final int INTERACTION_HALF = 7;
-    private static final int RENDER_HALF = 8;
+    private static final int INTERACTION_HALF = 9;
+    private static final int RENDER_HALF = 10;
     private static boolean registered;
 
     private XaeroWorldMapBridge() {}
@@ -319,29 +324,90 @@ final class XaeroWorldMapBridge {
                 MapElementGraphics graphics,
                 XaeroBufferProvider buffers,
                 MultiTextureRenderTypeRendererProvider renderers) {
-            NpcMarkerStyle.ResolvedIcon icon = marker.icon();
-            int outlineColor = hovered ? NpcMarkerStyle.HOVER_OUTLINE_COLOR : NpcMarkerStyle.OUTER_SHADOW_COLOR;
-            switch (icon.kind()) {
-                case PORTRAIT -> {
-                    graphics.fill(-7, -7, 7, 7, outlineColor);
-                    graphics.fill(-6, -6, 6, 6, icon.argbBorder());
-                    graphics.blit(icon.texture(), -5, -5, 0, 1, 10, 10, 1, 0, 1, RenderPipelines.GUI_TEXTURED);
+            PoseStack pose = graphics.pose();
+            pose.pushPose();
+            try {
+                pose.translate(offsetX, offsetZ, 0.0);
+                pose.scale(scale, scale, 1.0F);
+                NpcMarkerStyle.ResolvedIcon icon = marker.icon();
+                int outlineColor = hovered ? NpcMarkerStyle.HOVER_OUTLINE_COLOR : NpcMarkerStyle.OUTER_SHADOW_COLOR;
+                switch (icon.kind()) {
+                    case CUSTOM_ICON -> {
+                        drawBadgeFrame(graphics, outlineColor, icon.argbBorder(), true);
+                        graphics.blit(icon.texture(), -7, -7, 0, 1, 14, 14, 1, 0, 1, RenderPipelines.GUI_TEXTURED);
+                    }
+                    case ITEM_ICON -> {
+                        TextureAtlasSprite sprite =
+                                icon.itemId() == null ? null : NpcMapMarkers.itemSprite(icon.itemId());
+                        if (sprite != null) {
+                            drawBadgeFrame(graphics, outlineColor, icon.argbBorder(), true);
+                            blitSpriteUpright(graphics, sprite, -7, -7, 14, 14);
+                        } else {
+                            drawPin(graphics, marker, outlineColor, icon.argbBorder());
+                        }
+                    }
+                    case PORTRAIT -> {
+                        drawBadgeFrame(graphics, outlineColor, icon.argbBorder(), false);
+                        graphics.blit(icon.texture(), -7, -7, 0, 1, 14, 14, 1, 0, 1, RenderPipelines.GUI_TEXTURED);
+                    }
+                    case HUMANOID_FACE -> {
+                        drawBadgeFrame(graphics, outlineColor, icon.argbBorder(), false);
+                        graphics.blit(icon.texture(), -7, -7, 8, 16, 14, 14, 16, 8, 64, RenderPipelines.GUI_TEXTURED);
+                        graphics.blit(
+                                icon.texture(), -7, -7, 40, 16, 14, 14, 48, 8, 64, RenderPipelines.GUI_TEXTURED);
+                    }
+                    case PIN -> drawPin(graphics, marker, outlineColor, icon.argbBorder());
                 }
-                case HUMANOID_FACE -> {
-                    graphics.fill(-7, -7, 7, 7, outlineColor);
-                    graphics.fill(-6, -6, 6, 6, icon.argbBorder());
-                    graphics.blit(icon.texture(), -5, -5, 8, 16, 10, 10, 16, 8, 64, RenderPipelines.GUI_TEXTURED);
-                    graphics.blit(icon.texture(), -5, -5, 40, 16, 10, 10, 48, 8, 64, RenderPipelines.GUI_TEXTURED);
-                }
-                case PIN -> {
-                    graphics.fill(-6, -6, 6, 6, outlineColor);
-                    graphics.fill(-5, -5, 5, 5, icon.argbBorder());
-                    graphics.fill(
-                            -4, -4, 4, 4, NpcMarkerStyle.darken(marker.entry().color(), 0.55F));
-                    graphics.fill(-2, -2, 2, 2, NpcMarkerStyle.PIN_CENTER_COLOR);
-                }
+            } finally {
+                pose.popPose();
             }
             return true;
+        }
+
+        private static void drawBadgeFrame(
+                MapElementGraphics graphics, int outlineColor, int borderColor, boolean backdrop) {
+            graphics.fill(-9, -9, 9, 9, outlineColor);
+            graphics.fill(-8, -8, 8, 8, borderColor);
+            if (backdrop) {
+                graphics.fill(-7, -7, 7, 7, NpcMarkerStyle.ICON_BACKDROP_COLOR);
+            }
+        }
+
+        private static void drawPin(
+                MapElementGraphics graphics,
+                NpcMarkerStyle.ResolvedMarker marker,
+                int outlineColor,
+                int borderColor) {
+            graphics.fill(-8, -8, 8, 8, outlineColor);
+            graphics.fill(-7, -7, 7, 7, borderColor);
+            graphics.fill(-5, -5, 5, 5, NpcMarkerStyle.darken(marker.entry().color(), 0.55F));
+            graphics.fill(-2, -2, 2, 2, NpcMarkerStyle.PIN_CENTER_COLOR);
+        }
+
+        /**
+         * World Map's {@code MapElementGraphics.blit(TextureAtlasSprite, ...)} passes {@code (v0, v1)}, which inverts
+         * sprites vertically under {@code ImmediateRenderUtil.texturedRect}; passing {@code (v1, v0)} draws upright.
+         */
+        private static void blitSpriteUpright(
+                MapElementGraphics graphics, TextureAtlasSprite sprite, int x, int y, int width, int height) {
+            AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(sprite.atlasLocation());
+            if (texture == null) {
+                return;
+            }
+            graphics.flush();
+            ImmediateRenderUtil.texturedRect(
+                    graphics.pose(),
+                    x,
+                    y,
+                    sprite.getU0(),
+                    sprite.getV1(),
+                    width,
+                    height,
+                    sprite.getU1(),
+                    sprite.getV0(),
+                    1.0F,
+                    RenderPipelines.GUI_TEXTURED,
+                    new PreparedRenderType.Texture("Sampler0", texture.getTextureView(), texture.getSampler()));
         }
     }
 }

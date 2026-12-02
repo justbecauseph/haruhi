@@ -74,7 +74,14 @@ public record NpcMarkersPayload(
 
         for (Entry entry : entries) {
             ProfileVisual visual = new ProfileVisual(
-                    entry.profileId(), entry.label(), entry.portrait(), entry.texture(), entry.humanoid(), entry.color());
+                    entry.profileId(),
+                    entry.label(),
+                    entry.portrait(),
+                    entry.texture(),
+                    entry.humanoid(),
+                    entry.color(),
+                    entry.icon(),
+                    entry.item());
             int profileIndex = profileIndices.computeIfAbsent(visual, key -> {
                 int index = profiles.size();
                 profiles.add(key);
@@ -115,12 +122,16 @@ public record NpcMarkersPayload(
             Optional<Identifier> portrait,
             Identifier texture,
             boolean humanoid,
-            int color) {
+            int color,
+            Optional<Identifier> icon,
+            Optional<Identifier> item) {
         public ProfileVisual {
             Objects.requireNonNull(profileId, "profileId");
             Objects.requireNonNull(label, "label");
             Objects.requireNonNull(portrait, "portrait");
             Objects.requireNonNull(texture, "texture");
+            Objects.requireNonNull(icon, "icon");
+            Objects.requireNonNull(item, "item");
             color = color & 0xFFFFFF;
         }
 
@@ -131,6 +142,8 @@ public record NpcMarkersPayload(
             Identifier.STREAM_CODEC.encode(buf, visual.texture);
             ByteBufCodecs.BOOL.encode(buf, visual.humanoid);
             ByteBufCodecs.VAR_INT.encode(buf, visual.color);
+            OPTIONAL_ID.encode(buf, visual.icon);
+            OPTIONAL_ID.encode(buf, visual.item);
         }
 
         private static ProfileVisual read(RegistryFriendlyByteBuf buf) {
@@ -140,7 +153,9 @@ public record NpcMarkersPayload(
                     OPTIONAL_ID.decode(buf),
                     Identifier.STREAM_CODEC.decode(buf),
                     ByteBufCodecs.BOOL.decode(buf),
-                    ByteBufCodecs.VAR_INT.decode(buf));
+                    ByteBufCodecs.VAR_INT.decode(buf),
+                    OPTIONAL_ID.decode(buf),
+                    OPTIONAL_ID.decode(buf));
         }
     }
 
@@ -168,7 +183,9 @@ public record NpcMarkersPayload(
                     profile.portrait(),
                     profile.texture(),
                     profile.humanoid(),
-                    profile.color());
+                    profile.color(),
+                    profile.icon(),
+                    profile.item());
         }
 
         private static void write(RegistryFriendlyByteBuf buf, Placement placement) {
@@ -203,7 +220,9 @@ public record NpcMarkersPayload(
             Optional<Identifier> portrait,
             Identifier texture,
             boolean humanoid,
-            int color) {
+            int color,
+            Optional<Identifier> icon,
+            Optional<Identifier> item) {
         public Entry {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(profileId, "profileId");
@@ -211,6 +230,8 @@ public record NpcMarkersPayload(
             Objects.requireNonNull(label, "label");
             Objects.requireNonNull(portrait, "portrait");
             Objects.requireNonNull(texture, "texture");
+            Objects.requireNonNull(icon, "icon");
+            Objects.requireNonNull(item, "item");
             color = color & 0xFFFFFF;
         }
     }
