@@ -73,6 +73,18 @@ final class IndicatorTargets {
         return npc.getPosition(partialTick).add(0.0, height, 0.0);
     }
 
+    /** World-space anchor for the bottom of an NPC's custom nameplate, lifted clear of a paired speech glyph. */
+    static Vec3 npcNameplateAnchor(NpcEntity npc, float partialTick, float glyphAlpha) {
+        double height = NpcClient.modelTop(npc) * npc.getScale() + IndicatorMath.nameplateAnchorLift(glyphAlpha);
+        return npc.getPosition(partialTick).add(0.0, height, 0.0);
+    }
+
+    /** Floating speech glyph position tucked underneath an NPC's custom nameplate. */
+    static Vec3 npcPairedGlyphAnchor(NpcEntity npc, float partialTick) {
+        double height = NpcClient.modelTop(npc) * npc.getScale() + 0.18;
+        return npc.getPosition(partialTick).add(0.0, height, 0.0);
+    }
+
     /** Floating glyph position above a bound entity's bounding box. */
     static Vec3 entityGlyphAnchor(Entity entity, float partialTick) {
         double height = Math.max(0.5, entity.getBbHeight()) + 0.32;

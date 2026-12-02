@@ -1,6 +1,8 @@
 package town.lampas.haruhi.client.npc;
 
 import net.minecraft.world.phys.Vec3;
+import town.lampas.haruhi.client.indicator.NpcNameplateMode;
+import town.lampas.haruhi.content.model.NpcNameplate;
 
 /**
  * Where both NPC renderers put an NPC's name tag: {@link #GAP} above the top of the model it is drawn with, times the
@@ -44,5 +46,14 @@ public final class NameTagPlacement {
      */
     public static Vec3 above(Vec3 hitboxAttachment, double modelTop, float scale) {
         return new Vec3(hitboxAttachment.x, modelTop * scale + GAP + DEPTH - LIFT, hitboxAttachment.z);
+    }
+
+    /**
+     * True when Haruhi should suppress vanilla's single-line name tag on an {@code NpcEntity} (either because the
+     * client renders Haruhi's custom nameplate or hides nameplates, or because the NPC profile marks it hidden).
+     */
+    public static boolean shouldSuppressVanillaNameTag(
+            NpcNameplate.Visibility visibility, NpcNameplateMode clientMode) {
+        return clientMode != NpcNameplateMode.VANILLA || visibility == NpcNameplate.Visibility.HIDDEN;
     }
 }

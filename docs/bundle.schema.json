@@ -77,7 +77,8 @@
         "portrait": { "$ref": "#/$defs/id", "description": "Texture id of a square 2D portrait for the dialogue box." },
         "dialogue": { "$ref": "#/$defs/id", "description": "Graph opened on right-click. Must be a graph in this bundle." },
         "scale": { "type": "number", "exclusiveMinimum": 0, "maximum": 4, "default": 1.0, "description": "Size of the model and the hitbox. Values below 0.0625 act as 0.0625." },
-        "map_marker": { "$ref": "#/$defs/mapMarker", "description": "Optional Xaero's World Map and Minimap marker for placed copies of this NPC. Absent means no marker." }
+        "map_marker": { "$ref": "#/$defs/mapMarker", "description": "Optional Xaero's World Map and Minimap marker for placed copies of this NPC. Absent means no marker." },
+        "nameplate": { "$ref": "#/$defs/nameplate", "description": "Optional overhead nameplate settings for placed copies of this NPC. Absent uses the client default with an NPC badge." }
       },
       "required": ["name", "texture"],
       "additionalProperties": false
@@ -90,6 +91,18 @@
         "enabled": { "type": "boolean", "default": true, "description": "Whether placed copies of this NPC appear on Xaero's World Map and Minimap." },
         "label": { "$ref": "#/$defs/text", "description": "Label shown on map hover. Default: the NPC's name." },
         "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Hex #RRGGBB frame/pin accent color. Default: #FFD27F." }
+      },
+      "additionalProperties": false
+    },
+
+    "nameplate": {
+      "description": "Overhead nameplate settings for an NPC profile.",
+      "type": "object",
+      "properties": {
+        "visibility": { "enum": ["default", "always", "hover", "hidden"], "default": "default", "description": "When the overhead nameplate appears. default follows the player's client setting; always shows within range; hover shows only when aimed at; hidden suppresses the nameplate." },
+        "subtitle": { "$ref": "#/$defs/text", "description": "Role badge text shown below the NPC's name. Default: NPC." },
+        "show_subtitle": { "type": "boolean", "default": true, "description": "Whether to show the role badge below the NPC's name." },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Hex #RRGGBB fallback text color for the NPC's name line on the nameplate." }
       },
       "additionalProperties": false
     },

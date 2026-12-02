@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
@@ -36,6 +37,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -44,12 +46,14 @@ import town.lampas.haruhi.binding.Binding;
 import town.lampas.haruhi.binding.BlockParts;
 import town.lampas.haruhi.binding.BoundBlockHints;
 import town.lampas.haruhi.binding.EntityBindings;
+import town.lampas.haruhi.client.npc.NpcClient;
+import town.lampas.haruhi.content.model.NpcNameplate;
 import town.lampas.haruhi.network.BoundBlocksPayload;
 import town.lampas.haruhi.npc.NpcEntity;
 
 /**
- * World-space visual cues for Haruhi: proximity floating glyphs (independent of hidden name tags), gold selection
- * outlines on bound blocks, and the gamemaster staff audit overlay.
+ * World-space visual cues for Haruhi: proximity floating glyphs (independent of hidden name tags), Wynncraft-style
+ * custom NPC nameplates, gold selection outlines on bound blocks, and the gamemaster staff audit overlay.
  */
 final class IndicatorWorldRenderer {
     private static final RenderStateDataKey<FrameData> FRAME_DATA =
@@ -94,73 +98,165 @@ final class IndicatorWorldRenderer {
         }
 
         List<GlyphMarker> glyphs = List.of();
-        if (config.proximityGlyph() && player != null && !player.isSpectator() && minecraft.gui.screen() == null) {
-            glyphs = collectGlyphs(level, player, camPos, partialTick);
+        List<NameplateMarker> nameplates = List.of();
+        if (!minecraft.gui.hud.isHidden() && player != null && !player.isSpectator() && minecraft.gui.screen() == null) {
+            WorldMarkers collected = collectWorldMarkers(level, player, camPos, partialTick, minecraft.hitResult, config);
+            glyphs = collected.glyphs();
+            nameplates = collected.nameplates();
         }
 
         List<AuditMarker> auditMarkers = List.of();
         if (player != null && StaffAudit.isActive(player)) {
-            auditMarkers = collectAuditMarkers(level, player, camPos, partialTick);
+            auditMarkers = collectAuditMarkers(level, player, camPos, partialTick, config);
         }
 
         levelState.setData(FRAME_DATA,
-                new FrameData(goldOutlineTarget, glyphs, auditMarkers, level.getGameTime(), partialTick));
+                new FrameData(goldOutlineTarget, glyphs, nameplates, auditMarkers, level.getGameTime(), partialTick));
     }
 
-    private static List<GlyphMarker> collectGlyphs(
-            ClientLevel level, LocalPlayer player, Vec3 camPos, float partialTick) {
-        List<GlyphMarker> markers = new ArrayList<>();
+    private static WorldMarkers collectWorldMarkers(
+            ClientLevel level,
+            LocalPlayer player,
+            Vec3 camPos,
+            float partialTick,
+            @Nullable HitResult hitResult,
+            IndicatorConfig config) {
+        List<GlyphMarker> glyphs = new ArrayList<>();
+        List<NameplateMarker> nameplates = new ArrayList<>();
         Vec3 playerEye = player.getEyePosition(partialTick);
-        double querySpan = IndicatorMath.GLYPH_MAX_RADIUS * 2.0;
-        for (Entity entity : level.getEntities(player, AABB.ofSize(playerEye, querySpan, querySpan, querySpan))) {
-            if (entity instanceof NpcEntity npc) {
-                if (!npc.hasDialogue()) {
+        Entity aimedEntity = hitResult instanceof EntityHitResult entityHit ? entityHit.getEntity() : null;
+        boolean customNameplatesActive =
+                config.npcNameplates() != NpcNameplateMode.OFF && config.npcNameplates() != NpcNameplateMode.VANILLA;
+        double maxRadius = Math.max(
+                config.proximityGlyph() ? IndicatorMath.GLYPH_MAX_RADIUS : 0.0,
+                customNameplatesActive ? config.npcNameplateRange() : 0.0);
+        if (maxRadius > 0.0) {
+            double querySpan = maxRadius * 2.0;
+            for (Entity entity : level.getEntities(player, AABB.ofSize(playerEye, querySpan, querySpan, querySpan))) {
+                if (entity instanceof NpcEntity npc) {
+                    double modelTopY = NpcClient.modelTop(npc) * npc.getScale();
+                    Vec3 npcPos = npc.getPosition(partialTick);
+                    Vec3 modelTopPos = npcPos.add(0.0, modelTopY, 0.0);
+                    Vec3 defaultGlyphAnchor = npcPos.add(0.0, modelTopY + 0.30, 0.0);
+                    double distanceToTop = playerEye.distanceTo(modelTopPos);
+                    double distanceToGlyph = playerEye.distanceTo(defaultGlyphAnchor);
+
+                    boolean checkGlyph = config.proximityGlyph()
+                            && npc.hasDialogue()
+                            && distanceToGlyph < IndicatorMath.GLYPH_MAX_RADIUS;
+                    boolean checkNameplate = customNameplatesActive
+                            && npc.nameplateVisibility() != NpcNameplate.Visibility.HIDDEN
+                            && distanceToTop <= config.npcNameplateRange();
+                    if (!checkGlyph && !checkNameplate) {
+                        continue;
+                    }
+
+                    boolean needsLos = checkGlyph || config.npcNameplateLineOfSight();
+                    boolean hasLos = !needsLos
+                            || hasEntityLineOfSight(level, player, camPos, entity, defaultGlyphAnchor, partialTick);
+
+                    float glyphAlpha = checkGlyph && hasLos
+                            ? IndicatorMath.proximityAlpha(
+                                    distanceToGlyph,
+                                    IndicatorMath.GLYPH_FULL_RADIUS,
+                                    IndicatorMath.GLYPH_MAX_RADIUS)
+                            : 0.0F;
+
+                    boolean profileLoaded = npc.isCustomNameVisible() && npc.getCustomName() != null;
+                    float nameplateAlpha = checkNameplate
+                            ? IndicatorMath.nameplateAlpha(
+                                    config.npcNameplates(),
+                                    npc.nameplateVisibility(),
+                                    entity == aimedEntity,
+                                    profileLoaded,
+                                    distanceToTop,
+                                    config.npcNameplateRange(),
+                                    hasLos,
+                                    config.npcNameplateLineOfSight())
+                            : 0.0F;
+
+                    if (nameplateAlpha > 0.0F) {
+                        Component subtitle = resolveSubtitle(npc, config);
+                        nameplates.add(new NameplateMarker(
+                                IndicatorTargets.npcNameplateAnchor(npc, partialTick, glyphAlpha),
+                                npc.getCustomName(),
+                                subtitle,
+                                npc.nameplateColor(),
+                                nameplateAlpha));
+                    }
+                    if (glyphAlpha > 0.0F) {
+                        if (nameplateAlpha > 0.0F) {
+                            glyphs.add(new GlyphMarker(
+                                    IndicatorTargets.npcPairedGlyphAnchor(npc, partialTick),
+                                    CrosshairPromptHud.SPEECH_ICON,
+                                    glyphAlpha,
+                                    phaseFromId(entity.getId()),
+                                    true));
+                        } else {
+                            glyphs.add(new GlyphMarker(
+                                    defaultGlyphAnchor,
+                                    CrosshairPromptHud.SPEECH_ICON,
+                                    glyphAlpha,
+                                    phaseFromId(entity.getId()),
+                                    false));
+                        }
+                    }
+                } else if (config.proximityGlyph() && IndicatorTargets.isActiveBoundEntity(entity)) {
+                    Vec3 anchor = IndicatorTargets.entityGlyphAnchor(entity, partialTick);
+                    float alpha = IndicatorMath.proximityAlpha(
+                            playerEye.distanceTo(anchor),
+                            IndicatorMath.GLYPH_FULL_RADIUS,
+                            IndicatorMath.GLYPH_MAX_RADIUS);
+                    if (alpha > 0.0F && hasEntityLineOfSight(level, player, camPos, entity, anchor, partialTick)) {
+                        glyphs.add(new GlyphMarker(
+                                anchor,
+                                CrosshairPromptHud.SPEECH_ICON,
+                                alpha,
+                                phaseFromId(entity.getId()),
+                                false));
+                    }
+                }
+            }
+        }
+        if (config.proximityGlyph()) {
+            for (BoundBlocksPayload.Entry entry : BoundBlockHints.entriesIn(level)) {
+                if (!entry.active()) {
                     continue;
                 }
-                Vec3 anchor = IndicatorTargets.npcGlyphAnchor(npc, partialTick);
+                BlockState state = level.getBlockState(entry.pos());
+                if (!entry.block().equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()))) {
+                    continue;
+                }
+                Vec3 anchor = IndicatorTargets.blockGlyphAnchor(level, entry.pos(), state);
                 float alpha = IndicatorMath.proximityAlpha(
                         playerEye.distanceTo(anchor),
                         IndicatorMath.GLYPH_FULL_RADIUS,
                         IndicatorMath.GLYPH_MAX_RADIUS);
-                if (alpha > 0.0F && hasEntityLineOfSight(level, player, camPos, entity, anchor, partialTick)) {
-                    markers.add(new GlyphMarker(
-                            anchor, CrosshairPromptHud.SPEECH_ICON, alpha, phaseFromId(entity.getId())));
-                }
-            } else if (IndicatorTargets.isActiveBoundEntity(entity)) {
-                Vec3 anchor = IndicatorTargets.entityGlyphAnchor(entity, partialTick);
-                float alpha = IndicatorMath.proximityAlpha(
-                        playerEye.distanceTo(anchor),
-                        IndicatorMath.GLYPH_FULL_RADIUS,
-                        IndicatorMath.GLYPH_MAX_RADIUS);
-                if (alpha > 0.0F && hasEntityLineOfSight(level, player, camPos, entity, anchor, partialTick)) {
-                    markers.add(new GlyphMarker(
-                            anchor, CrosshairPromptHud.SPEECH_ICON, alpha, phaseFromId(entity.getId())));
+                if (alpha > 0.0F
+                        && (hasLineOfSight(level, player, camPos, Vec3.atCenterOf(entry.pos()), entry.pos())
+                                || hasLineOfSight(level, player, camPos, anchor, entry.pos()))) {
+                    glyphs.add(new GlyphMarker(
+                            anchor,
+                            CrosshairPromptHud.INSPECT_ICON,
+                            alpha,
+                            phaseFromPos(entry.pos()),
+                            false));
                 }
             }
         }
-        for (BoundBlocksPayload.Entry entry : BoundBlockHints.entriesIn(level)) {
-            if (!entry.active()) {
-                continue;
-            }
-            BlockState state = level.getBlockState(entry.pos());
-            if (!entry.block().equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()))) {
-                continue;
-            }
-            Vec3 anchor = IndicatorTargets.blockGlyphAnchor(level, entry.pos(), state);
-            float alpha = IndicatorMath.proximityAlpha(
-                    playerEye.distanceTo(anchor), IndicatorMath.GLYPH_FULL_RADIUS, IndicatorMath.GLYPH_MAX_RADIUS);
-            if (alpha > 0.0F
-                    && (hasLineOfSight(level, player, camPos, Vec3.atCenterOf(entry.pos()), entry.pos())
-                            || hasLineOfSight(level, player, camPos, anchor, entry.pos()))) {
-                markers.add(new GlyphMarker(
-                        anchor, CrosshairPromptHud.INSPECT_ICON, alpha, phaseFromPos(entry.pos())));
-            }
+        return new WorldMarkers(glyphs, nameplates);
+    }
+
+    private static @Nullable Component resolveSubtitle(NpcEntity npc, IndicatorConfig config) {
+        if (!config.npcNameplateSubtitle() || !npc.nameplateShowSubtitle()) {
+            return null;
         }
-        return markers;
+        Component raw = npc.nameplateSubtitle().orElseGet(() -> Component.translatable("entity.haruhi.npc"));
+        return raw.getString().isBlank() ? null : raw;
     }
 
     private static List<AuditMarker> collectAuditMarkers(
-            ClientLevel level, LocalPlayer player, Vec3 camPos, float partialTick) {
+            ClientLevel level, LocalPlayer player, Vec3 camPos, float partialTick, IndicatorConfig config) {
         List<AuditMarker> markers = new ArrayList<>();
         Vec3 playerPos = player.position();
         double querySpan = AUDIT_RADIUS * 2.0;
@@ -186,7 +282,13 @@ final class IndicatorWorldRenderer {
                     stroke = AMBER_STROKE;
                     fill = AMBER_FILL;
                 }
-                Vec3 labelPos = IndicatorTargets.npcGlyphAnchor(npc, partialTick).add(0.0, 0.25, 0.0);
+                boolean customNameplateShown = config.npcNameplates() != NpcNameplateMode.OFF
+                        && config.npcNameplates() != NpcNameplateMode.VANILLA
+                        && npc.nameplateVisibility() != NpcNameplate.Visibility.HIDDEN
+                        && profileLoaded;
+                Vec3 labelPos = customNameplateShown
+                        ? npc.getPosition(partialTick).add(0.0, NpcClient.modelTop(npc) * npc.getScale() + 0.95, 0.0)
+                        : IndicatorTargets.npcGlyphAnchor(npc, partialTick).add(0.0, 0.25, 0.0);
                 markers.add(new AuditMarker(
                         npc.getBoundingBox(),
                         labelPos,
@@ -276,11 +378,15 @@ final class IndicatorWorldRenderer {
 
         for (GlyphMarker marker : frame.glyphs()) {
             float bob = IndicatorMath.bobOffset(frame.gameTime(), frame.partialTick(), marker.phase());
+            if (marker.underNameplate()) {
+                bob *= 0.6F;
+            }
             poseStack.pushPose();
             poseStack.translate(marker.pos().x - cam.x, marker.pos().y + bob - cam.y, marker.pos().z - cam.z);
             poseStack.mulPose(camera.orientation);
             int color = ARGB.white(marker.alpha());
-            float half = IndicatorMath.glyphHalfSize(cam.distanceTo(marker.pos()), orthographic);
+            float half = IndicatorMath.pairedGlyphHalfSize(
+                    cam.distanceTo(marker.pos()), orthographic, marker.underNameplate());
             collector.submitCustomGeometry(
                     poseStack,
                     RenderTypes.entityTranslucentEmissive(marker.texture(), false),
@@ -291,6 +397,61 @@ final class IndicatorWorldRenderer {
                         emitQuadVertex(pose, consumer, half, half, 1.0F, 0.0F, color);
                     });
             poseStack.popPose();
+        }
+
+        if (!frame.nameplates().isEmpty()) {
+            Font font = Minecraft.getInstance().font;
+            for (NameplateMarker marker : frame.nameplates()) {
+                Vec3 pos = marker.pos();
+                double camDist = cam.distanceTo(pos);
+                float nameScale = IndicatorMath.nameplateTextScale(camDist, orthographic);
+                float subScale = IndicatorMath.nameplateSubtitleScale(nameScale);
+                int textAlpha = Math.max(4, Math.round(255.0F * marker.alpha()));
+
+                poseStack.pushPose();
+                poseStack.translate(pos.x - cam.x, pos.y - cam.y, pos.z - cam.z);
+                poseStack.mulPose(camera.orientation);
+
+                if (marker.subtitle() != null) {
+                    Component badge = Component.literal(" ").append(marker.subtitle()).append(" ");
+                    int subColor = ARGB.color(textAlpha, 0xD8, 0xD4, 0xCC);
+                    int bgColor = ARGB.color(Math.round(0x8C * marker.alpha()), 0x10, 0x10, 0x14);
+                    poseStack.pushPose();
+                    poseStack.scale(subScale, -subScale, subScale);
+                    collector.submitText(
+                            poseStack,
+                            -font.width(badge) / 2.0F,
+                            -9.0F,
+                            badge.getVisualOrderText(),
+                            true,
+                            Font.DisplayMode.NORMAL,
+                            LightCoordsUtil.FULL_BRIGHT,
+                            subColor,
+                            bgColor,
+                            0);
+                    poseStack.popPose();
+                    poseStack.translate(0.0F, (9.0F + 2.5F) * subScale, 0.0F);
+                }
+
+                int rgb = marker.nameColor().orElse(0xFFFFFF);
+                int nameColor = ARGB.color(textAlpha, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+                poseStack.pushPose();
+                poseStack.scale(nameScale, -nameScale, nameScale);
+                collector.submitText(
+                        poseStack,
+                        -font.width(marker.name()) / 2.0F,
+                        -9.0F,
+                        marker.name().getVisualOrderText(),
+                        true,
+                        Font.DisplayMode.NORMAL,
+                        LightCoordsUtil.FULL_BRIGHT,
+                        nameColor,
+                        0,
+                        0);
+                poseStack.popPose();
+
+                poseStack.popPose();
+            }
         }
 
         if (!frame.auditMarkers().isEmpty()) {
@@ -373,13 +534,19 @@ final class IndicatorWorldRenderer {
         return (Math.abs(pos.getX() * 31 + pos.getY() * 17 + pos.getZ() * 13) & 0xFF) * 0.37;
     }
 
-    private record GlyphMarker(Vec3 pos, Identifier texture, float alpha, double phase) {}
+    private record GlyphMarker(Vec3 pos, Identifier texture, float alpha, double phase, boolean underNameplate) {}
+
+    private record NameplateMarker(
+            Vec3 pos, Component name, @Nullable Component subtitle, OptionalInt nameColor, float alpha) {}
+
+    private record WorldMarkers(List<GlyphMarker> glyphs, List<NameplateMarker> nameplates) {}
 
     private record AuditMarker(AABB box, Vec3 labelPos, String label, int strokeColor, int fillColor) {}
 
     private record FrameData(
             boolean goldOutlineTarget,
             List<GlyphMarker> glyphs,
+            List<NameplateMarker> nameplates,
             List<AuditMarker> auditMarkers,
             long gameTime,
             float partialTick) {}

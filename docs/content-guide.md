@@ -177,6 +177,7 @@ A profile says what an NPC is called, how it looks and which conversation it ope
 | `dialogue` | no | none | Graph id opened when a player right-clicks the NPC. It must be a graph in the same bundle. Without it the NPC does not talk. |
 | `scale` | no | `1.0` | Size of the model and the hitbox. Must be above 0 and at most 4. A value below 0.0625 acts as 0.0625, the smallest value Minecraft's scale attribute allows. |
 | `map_marker` | no | none | Optional `{ "enabled", "label", "color" }` object for showing placed copies of this NPC on Xaero's World Map and Minimap. `enabled` defaults to `true` when the object is present; `label` is text shown on map hover (default: the NPC's `name`); `color` is a `#RRGGBB` accent color (default: `#FFD27F`). World Map markers only appear on explored chunks when zoomed in (`>= 0.5` zoom), and Minimap markers show within 512 blocks. |
+| `nameplate` | no | none | Optional `{ "visibility", "subtitle", "show_subtitle", "color" }` object for the NPC's overhead nameplate. `visibility` is `default`, `always`, `hover` or `hidden` (default `default`, following the player's client setting); `subtitle` is text for the role badge below the name (default `"NPC"`); `show_subtitle` toggles that badge (default `true`); `color` is a `#RRGGBB` fallback color for the name line. |
 
 The server does not check `model`, `texture`, `animations` or `portrait`: they are client assets. A client that lacks
 one falls back to the built-in humanoid, the Steve skin or the 3D headshot. [Models and
@@ -825,7 +826,10 @@ reaches across it. Boss bars, titles, subtitles, the scoreboard, effects, the pl
 usual. Known gap: the multiplayer locator bar's waypoint markers still draw under the dialogue box.
 
 The typing speed is a client setting: `text_speed` in the client's `config/haruhi-client.json`, in characters per
-second, default 40. The file is created on first launch, and a missing or non-positive value means 40.
+second, default 40. The file is created on first launch, and a missing or non-positive value means 40. The same file
+configures custom NPC nameplates (`npc_nameplates`: `proximity`, `hover`, `vanilla`, or `off`; `npc_nameplate_subtitle`,
+`npc_nameplate_range`, and `npc_nameplate_line_of_sight`), crosshair prompts, proximity glyphs, ambient glints, gold
+bound-block outlines, and Xaero map markers.
 
 ### Players without Haruhi
 

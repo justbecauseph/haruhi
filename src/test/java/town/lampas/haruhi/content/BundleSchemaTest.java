@@ -65,6 +65,7 @@ class BundleSchemaTest {
                 () -> assertEquals(sorted(BundleReader.BUNDLE_KEYS), BundleSchema.propertyNames(schema.json()), "bundle"),
                 () -> assertEquals(sorted(BundleReader.NPC_KEYS), properties("npc"), "npc"),
                 () -> assertEquals(sorted(BundleReader.MAP_MARKER_KEYS), properties("mapMarker"), "map_marker"),
+                () -> assertEquals(sorted(BundleReader.NAMEPLATE_KEYS), properties("nameplate"), "nameplate"),
                 () -> assertEquals(sorted(GraphReader.GRAPH_KEYS), properties("graph"), "graph"),
                 () -> assertEquals(sorted(NodeReader.NODE_KEYS), properties("node"), "node"),
                 () -> assertEquals(sorted(NodeReader.CHOICE_KEYS), properties("choice"), "choice"),
@@ -137,6 +138,13 @@ class BundleSchemaTest {
                         npc(bundle).add("map_marker", element("{\"enabled\": true, \"label\": \"Guild Clerk\", \"color\": \"#FFD27F\"}"))),
                 valid("map_marker with enabled false", bundle ->
                         npc(bundle).add("map_marker", element("{\"enabled\": false}"))),
+                valid("empty nameplate object", bundle -> npc(bundle).add("nameplate", new JsonObject())),
+                valid("nameplate with visibility, subtitle, show_subtitle, and color", bundle ->
+                        npc(bundle).add("nameplate", element("{\"visibility\": \"always\", \"subtitle\": \"Merchant\", \"show_subtitle\": true, \"color\": \"#55FF55\"}"))),
+                valid("nameplate with hidden visibility", bundle ->
+                        npc(bundle).add("nameplate", element("{\"visibility\": \"hidden\"}"))),
+                valid("nameplate with hover visibility and component subtitle", bundle ->
+                        npc(bundle).add("nameplate", element("{\"visibility\": \"hover\", \"subtitle\": {\"text\": \"Quest\", \"color\": \"gold\"}, \"show_subtitle\": false}"))),
                 valid("a graph speaker_name as a string", bundle ->
                         graph(bundle).addProperty("speaker_name", "Crystal Ball")),
                 valid("a graph speaker_name as a component object", bundle ->
@@ -167,6 +175,15 @@ class BundleSchemaTest {
                         npc(bundle).add("map_marker", element("{\"enabled\": \"yes\"}"))),
                 invalid("map_marker with unknown key", bundle ->
                         npc(bundle).add("map_marker", element("{\"icon\": \"star\"}"))),
+                invalid("nameplate as a boolean", bundle -> npc(bundle).addProperty("nameplate", true)),
+                invalid("nameplate with invalid visibility", bundle ->
+                        npc(bundle).add("nameplate", element("{\"visibility\": \"nearby\"}"))),
+                invalid("nameplate with invalid color", bundle ->
+                        npc(bundle).add("nameplate", element("{\"color\": \"green\"}"))),
+                invalid("nameplate with show_subtitle as a string", bundle ->
+                        npc(bundle).add("nameplate", element("{\"show_subtitle\": \"yes\"}"))),
+                invalid("nameplate with unknown key", bundle ->
+                        npc(bundle).add("nameplate", element("{\"badge\": \"NPC\"}"))),
                 invalid("a texture that is not an id", bundle -> npc(bundle).addProperty("texture", "Steve.png")),
                 invalid("an NPC key that is not an id", bundle ->
                         bundle.getAsJsonObject("npcs").add("Bad Key", npc(bundle).deepCopy())),

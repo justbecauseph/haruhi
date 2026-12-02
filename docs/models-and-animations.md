@@ -175,7 +175,8 @@ bones. In the default humanoid, the frame fits the 8x8x8 `head` cube without the
 ## Name tag placement
 
 The bottom of the name tag sits 1/16 block (one model pixel) above the top of the model as drawn at its `scale`,
-instead of on top of the hitbox. The top is the highest point of any cube in the rest pose, counting inflation, so the
+instead of on top of the hitbox. Haruhi's custom NPC nameplates anchor to the same measured model top (lifting slightly
+when a paired speech glyph is shown underneath). The top is the highest point of any cube in the rest pose, counting inflation, so the
 default humanoid's top is its hat layer. It is measured once per model each time GeckoLib bakes it, and animations do
 not move it.
 

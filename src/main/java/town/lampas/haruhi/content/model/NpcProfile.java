@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
  * @param dialogue the graph opened when a player interacts with the NPC; empty means the NPC does not talk
  * @param scale render and hitbox scale, 1 by default
  * @param mapMarker optional Xaero map/minimap marker settings; empty means no marker
+ * @param nameplate optional overhead nameplate settings; empty uses {@link NpcNameplate#DEFAULT}
  */
 public record NpcProfile(
         Identifier id,
@@ -25,7 +26,8 @@ public record NpcProfile(
         Optional<Identifier> portrait,
         Optional<Identifier> dialogue,
         float scale,
-        Optional<NpcMapMarker> mapMarker) {
+        Optional<NpcMapMarker> mapMarker,
+        Optional<NpcNameplate> nameplate) {
     public NpcProfile {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(name, "name");
@@ -35,6 +37,7 @@ public record NpcProfile(
         Objects.requireNonNull(portrait, "portrait");
         Objects.requireNonNull(dialogue, "dialogue");
         Objects.requireNonNull(mapMarker, "mapMarker");
+        Objects.requireNonNull(nameplate, "nameplate");
     }
 
     public NpcProfile(
@@ -46,11 +49,29 @@ public record NpcProfile(
             Optional<Identifier> portrait,
             Optional<Identifier> dialogue,
             float scale) {
-        this(id, name, model, texture, animations, portrait, dialogue, scale, Optional.empty());
+        this(id, name, model, texture, animations, portrait, dialogue, scale, Optional.empty(), Optional.empty());
+    }
+
+    public NpcProfile(
+            Identifier id,
+            Component name,
+            Optional<Identifier> model,
+            Identifier texture,
+            Optional<Identifier> animations,
+            Optional<Identifier> portrait,
+            Optional<Identifier> dialogue,
+            float scale,
+            Optional<NpcMapMarker> mapMarker) {
+        this(id, name, model, texture, animations, portrait, dialogue, scale, mapMarker, Optional.empty());
     }
 
     /** True when placed copies of this NPC should appear on Xaero's World Map and Minimap. */
     public boolean showOnMap() {
         return mapMarker.map(NpcMapMarker::enabled).orElse(false);
+    }
+
+    /** The nameplate settings for this profile, falling back to {@link NpcNameplate#DEFAULT}. */
+    public NpcNameplate effectiveNameplate() {
+        return nameplate.orElse(NpcNameplate.DEFAULT);
     }
 }

@@ -2,6 +2,7 @@ package town.lampas.haruhi.content;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,6 +23,7 @@ import town.lampas.haruhi.content.model.ContentBundle;
 import town.lampas.haruhi.content.model.DialogueGraph;
 import town.lampas.haruhi.content.model.FlagNamespace;
 import town.lampas.haruhi.content.model.NpcMapMarker;
+import town.lampas.haruhi.content.model.NpcNameplate;
 import town.lampas.haruhi.content.model.NpcProfile;
 
 /**
@@ -34,9 +36,11 @@ final class BundleReader {
     static final Set<String> BUNDLE_KEYS = Set.of("schema", "flags", "npcs", "dialogues", "extensions");
     /** The keys an NPC profile may have. Any other key is an error. */
     static final Set<String> NPC_KEYS =
-            Set.of("name", "model", "texture", "animations", "portrait", "dialogue", "scale", "map_marker");
+            Set.of("name", "model", "texture", "animations", "portrait", "dialogue", "scale", "map_marker", "nameplate");
     /** The keys an NPC {@code map_marker} object may have. Any other key is an error. */
     static final Set<String> MAP_MARKER_KEYS = Set.of("enabled", "label", "color");
+    /** The keys an NPC {@code nameplate} object may have. Any other key is an error. */
+    static final Set<String> NAMEPLATE_KEYS = Set.of("visibility", "subtitle", "show_subtitle", "color");
 
     private BundleReader() {}
 
@@ -303,13 +307,15 @@ final class BundleReader {
                 .ifPresent(size -> fields.add("scale must be above 0 and at most 4"));
         Optional<NpcMapMarker> mapMarker = fields.optional("map_marker", JsonValues::object)
                 .flatMap(obj -> readMapMarker(obj, where + " map_marker", ops, problems));
+        Optional<NpcNameplate> nameplate = fields.optional("nameplate", JsonValues::object)
+                .flatMap(obj -> readNameplate(obj, where + " nameplate", ops, problems));
 
         if (problems.count() > mark) {
             return Optional.empty();
         }
         return Optional.of(new NpcProfile(
                 id, name.orElseThrow(), model, texture.orElseThrow(), animations, portrait, dialogue,
-                scale.orElse(1.0f), mapMarker));
+                scale.orElse(1.0f), mapMarker, nameplate));
     }
 
     private static Optional<NpcMapMarker> readMapMarker(
@@ -330,5 +336,37 @@ final class BundleReader {
                 enabled,
                 label,
                 color.map(OptionalInt::of).orElseGet(OptionalInt::empty)));
+    }
+
+    private static Optional<NpcNameplate> readNameplate(
+            JsonObject object,
+            String where,
+            DynamicOps<JsonElement> ops,
+            Problems problems) {
+        int mark = problems.count();
+        Fields fields = new Fields(object, where, problems);
+        fields.allowOnly(NAMEPLATE_KEYS);
+        NpcNameplate.Visibility visibility = fields.optional("visibility", BundleReader::nameplateVisibility)
+                .orElse(NpcNameplate.Visibility.DEFAULT);
+        Optional<Component> subtitle = fields.optional("subtitle", JsonValues.text(ops));
+        boolean showSubtitle = fields.optional("show_subtitle", JsonValues::bool).orElse(true);
+        Optional<Integer> color = fields.optional("color", JsonValues::hexColor);
+        if (problems.count() > mark) {
+            return Optional.empty();
+        }
+        return Optional.of(new NpcNameplate(
+                visibility,
+                subtitle,
+                showSubtitle,
+                color.map(OptionalInt::of).orElseGet(OptionalInt::empty)));
+    }
+
+    private static DataResult<NpcNameplate.Visibility> nameplateVisibility(JsonElement value) {
+        if (!JsonValues.isString(value)) {
+            return DataResult.error(() -> "must be one of default, always, hover, hidden");
+        }
+        return NpcNameplate.Visibility.parse(value.getAsString())
+                .map(DataResult::success)
+                .orElseGet(() -> DataResult.error(() -> "must be one of default, always, hover, hidden"));
     }
 }

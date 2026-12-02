@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.junit.jupiter.api.Test;
+import town.lampas.haruhi.content.model.NpcNameplate;
 
 class IndicatorMathTest {
 
@@ -198,5 +199,192 @@ class IndicatorMathTest {
         assertEquals(0.032F, IndicatorMath.auditTextScale(24.0, false), 1.0E-6F);
         assertEquals(0.032F, IndicatorMath.auditTextScale(48.0, false), 1.0E-6F);
         assertEquals(0.02F, IndicatorMath.auditTextScale(48.0, true), 1.0E-6F);
+    }
+
+    @Test
+    void nameplateAlphaHonorsClientModeVisibilityHoverRangeAndLos() {
+        double maxRange = 16.0;
+        // Full within 72% of 16 (11.52), linear fade out to 16.
+        assertEquals(
+                1.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.PROXIMITY,
+                        NpcNameplate.Visibility.DEFAULT,
+                        false,
+                        true,
+                        11.0,
+                        maxRange,
+                        true,
+                        true));
+        assertEquals(
+                0.5F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.PROXIMITY,
+                        NpcNameplate.Visibility.DEFAULT,
+                        false,
+                        true,
+                        13.76,
+                        maxRange,
+                        true,
+                        true),
+                1.0E-4F);
+        assertEquals(
+                0.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.PROXIMITY,
+                        NpcNameplate.Visibility.DEFAULT,
+                        false,
+                        true,
+                        16.5,
+                        maxRange,
+                        true,
+                        true));
+
+        // Aimed NPC stays fully opaque within range in proximity mode, and shows in hover mode.
+        assertEquals(
+                1.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.PROXIMITY,
+                        NpcNameplate.Visibility.DEFAULT,
+                        true,
+                        true,
+                        15.0,
+                        maxRange,
+                        true,
+                        true));
+        assertEquals(
+                0.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.HOVER,
+                        NpcNameplate.Visibility.DEFAULT,
+                        false,
+                        true,
+                        4.0,
+                        maxRange,
+                        true,
+                        true));
+        assertEquals(
+                1.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.HOVER,
+                        NpcNameplate.Visibility.DEFAULT,
+                        true,
+                        true,
+                        4.0,
+                        maxRange,
+                        true,
+                        true));
+
+        // Per-NPC overrides: ALWAYS overrides client HOVER; HOVER overrides client PROXIMITY; HIDDEN always hides.
+        assertEquals(
+                1.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.HOVER,
+                        NpcNameplate.Visibility.ALWAYS,
+                        false,
+                        true,
+                        4.0,
+                        maxRange,
+                        true,
+                        true));
+        assertEquals(
+                0.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.PROXIMITY,
+                        NpcNameplate.Visibility.HOVER,
+                        false,
+                        true,
+                        4.0,
+                        maxRange,
+                        true,
+                        true));
+        assertEquals(
+                0.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.PROXIMITY,
+                        NpcNameplate.Visibility.HIDDEN,
+                        true,
+                        true,
+                        2.0,
+                        maxRange,
+                        true,
+                        false));
+
+        // Client OFF/VANILLA, unloaded profile, and blocked LOS suppress custom nameplates.
+        assertEquals(
+                0.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.OFF,
+                        NpcNameplate.Visibility.ALWAYS,
+                        true,
+                        true,
+                        2.0,
+                        maxRange,
+                        true,
+                        false));
+        assertEquals(
+                0.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.VANILLA,
+                        NpcNameplate.Visibility.ALWAYS,
+                        true,
+                        true,
+                        2.0,
+                        maxRange,
+                        true,
+                        false));
+        assertEquals(
+                0.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.PROXIMITY,
+                        NpcNameplate.Visibility.DEFAULT,
+                        true,
+                        false,
+                        2.0,
+                        maxRange,
+                        true,
+                        false));
+        assertEquals(
+                0.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.PROXIMITY,
+                        NpcNameplate.Visibility.DEFAULT,
+                        true,
+                        true,
+                        2.0,
+                        maxRange,
+                        false,
+                        true));
+        assertEquals(
+                1.0F,
+                IndicatorMath.nameplateAlpha(
+                        NpcNameplateMode.PROXIMITY,
+                        NpcNameplate.Visibility.DEFAULT,
+                        true,
+                        true,
+                        2.0,
+                        maxRange,
+                        false,
+                        false));
+    }
+
+    @Test
+    void nameplateScalingAndPairingLiftBehaveAsExpected() {
+        assertEquals(0.026F, IndicatorMath.nameplateTextScale(4.0, false), 1.0E-6F);
+        assertEquals(0.031F, IndicatorMath.nameplateTextScale(13.0, false), 1.0E-6F);
+        assertEquals(0.036F, IndicatorMath.nameplateTextScale(24.0, false), 1.0E-6F);
+        assertEquals(0.026F, IndicatorMath.nameplateTextScale(24.0, true), 1.0E-6F);
+
+        assertEquals(0.026F * 0.78F, IndicatorMath.nameplateSubtitleScale(0.026F), 1.0E-6F);
+        assertEquals(0.14, IndicatorMath.nameplateAnchorLift(0.0F), 1.0E-6);
+        assertEquals(0.44, IndicatorMath.nameplateAnchorLift(1.0F), 1.0E-6);
+        assertEquals(
+                IndicatorMath.glyphHalfSize(10.0, false) * 0.72F,
+                IndicatorMath.pairedGlyphHalfSize(10.0, false, true),
+                1.0E-6F);
+        assertEquals(
+                IndicatorMath.glyphHalfSize(10.0, false),
+                IndicatorMath.pairedGlyphHalfSize(10.0, false, false),
+                1.0E-6F);
     }
 }

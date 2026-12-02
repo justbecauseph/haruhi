@@ -1,10 +1,14 @@
 package town.lampas.haruhi.client.npc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import town.lampas.haruhi.client.indicator.NpcNameplateMode;
+import town.lampas.haruhi.content.model.NpcNameplate;
 
 /**
  * The name tag of the renderer used without GeckoLib. It draws the vanilla wide player model, whose hat layer is half a
@@ -45,6 +49,23 @@ class VanillaNpcRendererTest {
         state.scale = 1.0F;
         VanillaNpcRenderer.placeNameTag(state);
         assertNull(state.nameTagAttachment);
+    }
+
+    @Test
+    void suppressesVanillaNameTagExceptWhenClientUsesVanillaAndNpcAllowsIt() {
+        for (NpcNameplate.Visibility vis : NpcNameplate.Visibility.values()) {
+            assertTrue(NameTagPlacement.shouldSuppressVanillaNameTag(vis, NpcNameplateMode.PROXIMITY));
+            assertTrue(NameTagPlacement.shouldSuppressVanillaNameTag(vis, NpcNameplateMode.HOVER));
+            assertTrue(NameTagPlacement.shouldSuppressVanillaNameTag(vis, NpcNameplateMode.OFF));
+        }
+        assertFalse(NameTagPlacement.shouldSuppressVanillaNameTag(
+                NpcNameplate.Visibility.DEFAULT, NpcNameplateMode.VANILLA));
+        assertFalse(NameTagPlacement.shouldSuppressVanillaNameTag(
+                NpcNameplate.Visibility.ALWAYS, NpcNameplateMode.VANILLA));
+        assertFalse(NameTagPlacement.shouldSuppressVanillaNameTag(
+                NpcNameplate.Visibility.HOVER, NpcNameplateMode.VANILLA));
+        assertTrue(NameTagPlacement.shouldSuppressVanillaNameTag(
+                NpcNameplate.Visibility.HIDDEN, NpcNameplateMode.VANILLA));
     }
 
     /** The attachment the renderer gives a state that vanilla attached to the hitbox top at {@code scale}. */

@@ -9,29 +9,53 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import town.lampas.haruhi.client.dialogue.DialogueClientConfig;
 
 /**
  * Client-side visual indicator toggles read from {@code config/haruhi-client.json}. Missing keys default silently so
- * existing client configs keep working; non-boolean values or unreadable files log a warning and use the defaults.
+ * existing client configs keep working; invalid values or unreadable files log a warning and use the defaults.
  */
 public record IndicatorConfig(
         boolean crosshairPrompt,
         boolean proximityGlyph,
         boolean ambientGlints,
         boolean goldBlockOutline,
-        boolean xaeroNpcMarkers) {
-    public static final IndicatorConfig DEFAULT = new IndicatorConfig(true, true, false, true, true);
+        boolean xaeroNpcMarkers,
+        NpcNameplateMode npcNameplates,
+        boolean npcNameplateSubtitle,
+        double npcNameplateRange,
+        boolean npcNameplateLineOfSight) {
+    public static final double DEFAULT_NAMEPLATE_RANGE = 16.0;
+    public static final double MAX_NAMEPLATE_RANGE = 64.0;
+    public static final IndicatorConfig DEFAULT = new IndicatorConfig(
+            true,
+            true,
+            false,
+            true,
+            true,
+            NpcNameplateMode.PROXIMITY,
+            true,
+            DEFAULT_NAMEPLATE_RANGE,
+            true);
 
     private static final String CROSSHAIR_PROMPT_KEY = "crosshair_prompt";
     private static final String PROXIMITY_GLYPH_KEY = "proximity_glyph";
     private static final String AMBIENT_GLINTS_KEY = "ambient_glints";
     private static final String GOLD_BLOCK_OUTLINE_KEY = "gold_block_outline";
     private static final String XAERO_NPC_MARKERS_KEY = "xaero_npc_markers";
+    private static final String NPC_NAMEPLATES_KEY = "npc_nameplates";
+    private static final String NPC_NAMEPLATE_SUBTITLE_KEY = "npc_nameplate_subtitle";
+    private static final String NPC_NAMEPLATE_RANGE_KEY = "npc_nameplate_range";
+    private static final String NPC_NAMEPLATE_LINE_OF_SIGHT_KEY = "npc_nameplate_line_of_sight";
     private static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Logger LOGGER = LoggerFactory.getLogger("Haruhi/indicator");
+
+    public IndicatorConfig {
+        Objects.requireNonNull(npcNameplates, "npcNameplates");
+    }
 
     public IndicatorConfig(
             boolean crosshairPrompt,
@@ -39,6 +63,24 @@ public record IndicatorConfig(
             boolean ambientGlints,
             boolean goldBlockOutline) {
         this(crosshairPrompt, proximityGlyph, ambientGlints, goldBlockOutline, DEFAULT.xaeroNpcMarkers);
+    }
+
+    public IndicatorConfig(
+            boolean crosshairPrompt,
+            boolean proximityGlyph,
+            boolean ambientGlints,
+            boolean goldBlockOutline,
+            boolean xaeroNpcMarkers) {
+        this(
+                crosshairPrompt,
+                proximityGlyph,
+                ambientGlints,
+                goldBlockOutline,
+                xaeroNpcMarkers,
+                DEFAULT.npcNameplates,
+                DEFAULT.npcNameplateSubtitle,
+                DEFAULT.npcNameplateRange,
+                DEFAULT.npcNameplateLineOfSight);
     }
 
     /** Parses indicator flags from {@code json}, falling back to {@link #DEFAULT} on malformed input or bad types. */
@@ -56,7 +98,11 @@ public record IndicatorConfig(
                     readBoolean(obj, PROXIMITY_GLYPH_KEY, DEFAULT.proximityGlyph),
                     readBoolean(obj, AMBIENT_GLINTS_KEY, DEFAULT.ambientGlints),
                     readBoolean(obj, GOLD_BLOCK_OUTLINE_KEY, DEFAULT.goldBlockOutline),
-                    readBoolean(obj, XAERO_NPC_MARKERS_KEY, DEFAULT.xaeroNpcMarkers));
+                    readBoolean(obj, XAERO_NPC_MARKERS_KEY, DEFAULT.xaeroNpcMarkers),
+                    readNameplateMode(obj, NPC_NAMEPLATES_KEY, DEFAULT.npcNameplates),
+                    readBoolean(obj, NPC_NAMEPLATE_SUBTITLE_KEY, DEFAULT.npcNameplateSubtitle),
+                    readRange(obj, NPC_NAMEPLATE_RANGE_KEY, DEFAULT.npcNameplateRange),
+                    readBoolean(obj, NPC_NAMEPLATE_LINE_OF_SIGHT_KEY, DEFAULT.npcNameplateLineOfSight));
         } catch (RuntimeException invalid) {
             LOGGER.warn("{} is not valid JSON; using default indicator settings", DialogueClientConfig.FILE_NAME);
             return DEFAULT;
@@ -114,6 +160,36 @@ public record IndicatorConfig(
             return value.getAsBoolean();
         }
         LOGGER.warn("{} has a non-boolean {}; using {}", DialogueClientConfig.FILE_NAME, key, fallback);
+        return fallback;
+    }
+
+    private static NpcNameplateMode readNameplateMode(JsonObject obj, String key, NpcNameplateMode fallback) {
+        if (!obj.has(key)) {
+            return fallback;
+        }
+        JsonElement value = obj.get(key);
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+            var parsed = NpcNameplateMode.parse(value.getAsString());
+            if (parsed.isPresent()) {
+                return parsed.get();
+            }
+        }
+        LOGGER.warn("{} has an invalid {}; using {}", DialogueClientConfig.FILE_NAME, key, fallback.jsonName());
+        return fallback;
+    }
+
+    private static double readRange(JsonObject obj, String key, double fallback) {
+        if (!obj.has(key)) {
+            return fallback;
+        }
+        JsonElement value = obj.get(key);
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
+            double range = value.getAsDouble();
+            if (Double.isFinite(range) && range > 0.0 && range <= MAX_NAMEPLATE_RANGE) {
+                return range;
+            }
+        }
+        LOGGER.warn("{} has an invalid {}; using {}", DialogueClientConfig.FILE_NAME, key, fallback);
         return fallback;
     }
 }

@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
+import town.lampas.haruhi.client.indicator.IndicatorClient;
 import town.lampas.haruhi.client.npc.NameTagPlacement;
 import town.lampas.haruhi.client.npc.NpcLookAssets;
 import town.lampas.haruhi.npc.NpcEntity;
@@ -44,7 +45,13 @@ public final class GeckoNpcRenderer extends EntityRenderer<NpcEntity, LivingEnti
         Identifier animations = animationsFor(entity);
         renderers.computeIfAbsent(animations, this::createRenderer).extractRenderState(entity, state, partialTick);
         ((GeoRenderState) state).addGeckolibData(NpcRenderData.ANIMATIONS, animations);
-        placeNameTag(state, BakedAssets.model(entity.look()));
+        if (NameTagPlacement.shouldSuppressVanillaNameTag(
+                entity.nameplateVisibility(), IndicatorClient.config().npcNameplates())) {
+            state.nameTag = null;
+            state.nameTagAttachment = null;
+        } else {
+            placeNameTag(state, BakedAssets.model(entity.look()));
+        }
     }
 
     /**

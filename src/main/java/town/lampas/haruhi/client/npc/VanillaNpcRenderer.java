@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.Identifier;
+import town.lampas.haruhi.client.indicator.IndicatorClient;
 import town.lampas.haruhi.npc.NpcEntity;
 
 /**
@@ -28,7 +29,13 @@ public final class VanillaNpcRenderer extends LivingEntityRenderer<NpcEntity, Va
         super.extractRenderState(entity, state, partialTick);
         HumanoidMobRenderer.extractHumanoidRenderState(entity, state, partialTick, this.itemModelResolver);
         state.texture = NpcLookAssets.resolveTexture(entity.look().texture(), NpcLookAssets::resourceExists);
-        placeNameTag(state);
+        if (NameTagPlacement.shouldSuppressVanillaNameTag(
+                entity.nameplateVisibility(), IndicatorClient.config().npcNameplates())) {
+            state.nameTag = null;
+            state.nameTagAttachment = null;
+        } else {
+            placeNameTag(state);
+        }
     }
 
     /**

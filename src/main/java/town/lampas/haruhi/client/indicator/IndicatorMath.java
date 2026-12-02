@@ -5,18 +5,24 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
+import town.lampas.haruhi.content.model.NpcNameplate;
 
 /** Pure helper math and text formatting for visual indicators, Jade hints, and staff audit labels. */
 public final class IndicatorMath {
     public static final double GLYPH_FULL_RADIUS = 7.0;
     public static final double GLYPH_MAX_RADIUS = 11.0;
+    public static final double NAMEPLATE_FULL_RADIUS_RATIO = 0.72;
     /** Above {@code RenderTypes.entityTranslucentEmissive}'s 0.1F alpha cutout threshold. */
     public static final float MIN_VISIBLE_ALPHA = 0.12F;
 
     private static final float BASE_GLYPH_HALF_SIZE = 0.17F;
     private static final float MAX_GLYPH_HALF_SIZE = 0.24F;
+    private static final float PAIRED_GLYPH_SCALE = 0.72F;
     private static final float BASE_AUDIT_TEXT_SCALE = 0.02F;
     private static final float MAX_AUDIT_TEXT_SCALE = 0.032F;
+    private static final float BASE_NAMEPLATE_TEXT_SCALE = 0.026F;
+    private static final float MAX_NAMEPLATE_TEXT_SCALE = 0.036F;
+    private static final float NAMEPLATE_SUBTITLE_RATIO = 0.78F;
 
     private IndicatorMath() {}
 
@@ -122,6 +128,71 @@ public final class IndicatorMath {
         }
         return BASE_AUDIT_TEXT_SCALE
                 + (float) ((cameraDistance - 8.0) / 16.0) * (MAX_AUDIT_TEXT_SCALE - BASE_AUDIT_TEXT_SCALE);
+    }
+
+    /**
+     * Opacity in {@code [0, 1]} for Haruhi's custom NPC nameplate, combining client mode, per-NPC visibility,
+     * crosshair hover, distance fade, and optional line-of-sight gating.
+     */
+    public static float nameplateAlpha(
+            NpcNameplateMode clientMode,
+            NpcNameplate.Visibility npcVisibility,
+            boolean aimedAt,
+            boolean profileLoaded,
+            double distance,
+            double maxRange,
+            boolean hasLineOfSight,
+            boolean requireLineOfSight) {
+        if (clientMode == NpcNameplateMode.OFF
+                || clientMode == NpcNameplateMode.VANILLA
+                || npcVisibility == NpcNameplate.Visibility.HIDDEN
+                || !profileLoaded
+                || distance > maxRange
+                || (requireLineOfSight && !hasLineOfSight)) {
+            return 0.0F;
+        }
+        NpcNameplateMode effective = switch (npcVisibility) {
+            case ALWAYS -> NpcNameplateMode.PROXIMITY;
+            case HOVER -> NpcNameplateMode.HOVER;
+            case DEFAULT -> clientMode;
+            case HIDDEN -> NpcNameplateMode.OFF;
+        };
+        if (effective == NpcNameplateMode.HOVER) {
+            return aimedAt ? 1.0F : 0.0F;
+        }
+        if (effective == NpcNameplateMode.PROXIMITY) {
+            return aimedAt
+                    ? 1.0F
+                    : proximityAlpha(distance, maxRange * NAMEPLATE_FULL_RADIUS_RATIO, maxRange);
+        }
+        return 0.0F;
+    }
+
+    /** World-space text scale for an NPC nameplate's primary name line. */
+    public static float nameplateTextScale(double cameraDistance, boolean orthographic) {
+        if (orthographic || cameraDistance <= 6.0) {
+            return BASE_NAMEPLATE_TEXT_SCALE;
+        }
+        if (cameraDistance >= 20.0) {
+            return MAX_NAMEPLATE_TEXT_SCALE;
+        }
+        return BASE_NAMEPLATE_TEXT_SCALE
+                + (float) ((cameraDistance - 6.0) / 14.0) * (MAX_NAMEPLATE_TEXT_SCALE - BASE_NAMEPLATE_TEXT_SCALE);
+    }
+
+    /** World-space text scale for an NPC nameplate's subtitle badge relative to the name line. */
+    public static float nameplateSubtitleScale(float nameScale) {
+        return nameScale * NAMEPLATE_SUBTITLE_RATIO;
+    }
+
+    /** Vertical lift in blocks above {@code modelTop * scale} for the bottom of the custom nameplate. */
+    public static double nameplateAnchorLift(float glyphAlpha) {
+        return 0.14 + 0.30 * Math.clamp(glyphAlpha, 0.0F, 1.0F);
+    }
+
+    /** Half-size for the NPC speech glyph, slightly reduced when tucked below a custom nameplate. */
+    public static float pairedGlyphHalfSize(double cameraDistance, boolean orthographic, boolean underNameplate) {
+        return glyphHalfSize(cameraDistance, orthographic) * (underNameplate ? PAIRED_GLYPH_SCALE : 1.0F);
     }
 
     /** Compact key badge text for the crosshair HUD pill (e.g. {@code RMB} for right mouse button). */

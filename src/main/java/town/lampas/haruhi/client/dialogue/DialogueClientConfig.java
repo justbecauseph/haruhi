@@ -25,7 +25,11 @@ public final class DialogueClientConfig {
               "proximity_glyph": true,
               "ambient_glints": false,
               "gold_block_outline": true,
-              "xaero_npc_markers": true
+              "xaero_npc_markers": true,
+              "npc_nameplates": "proximity",
+              "npc_nameplate_subtitle": true,
+              "npc_nameplate_range": 16,
+              "npc_nameplate_line_of_sight": true
             }
             """.formatted(TEXT_SPEED_KEY);
     private static final Logger LOGGER = LoggerFactory.getLogger("Haruhi/dialogue");

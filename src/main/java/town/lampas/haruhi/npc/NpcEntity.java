@@ -1,7 +1,9 @@
 package town.lampas.haruhi.npc;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -28,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import town.lampas.haruhi.api.HaruhiServices;
 import town.lampas.haruhi.content.model.ContentBundle;
+import town.lampas.haruhi.content.model.NpcNameplate;
 import town.lampas.haruhi.content.model.NpcProfile;
 
 /**
@@ -54,12 +57,24 @@ public class NpcEntity extends LivingEntity {
             SynchedEntityData.defineId(NpcEntity.class, EntityDataSerializers.STRING);
     static final EntityDataAccessor<String> SYNCED_DIALOGUE =
             SynchedEntityData.defineId(NpcEntity.class, EntityDataSerializers.STRING);
+    static final EntityDataAccessor<String> NAMEPLATE_VISIBILITY =
+            SynchedEntityData.defineId(NpcEntity.class, EntityDataSerializers.STRING);
+    static final EntityDataAccessor<Optional<Component>> NAMEPLATE_SUBTITLE =
+            SynchedEntityData.defineId(NpcEntity.class, EntityDataSerializers.OPTIONAL_COMPONENT);
+    static final EntityDataAccessor<Boolean> NAMEPLATE_SHOW_SUBTITLE =
+            SynchedEntityData.defineId(NpcEntity.class, EntityDataSerializers.BOOLEAN);
+    static final EntityDataAccessor<Integer> NAMEPLATE_COLOR =
+            SynchedEntityData.defineId(NpcEntity.class, EntityDataSerializers.INT);
 
     private static final String PROFILE_KEY = "profile";
     private static final String LOOK_MODEL_KEY = "look_model";
     private static final String LOOK_TEXTURE_KEY = "look_texture";
     private static final String LOOK_ANIMATIONS_KEY = "look_animations";
     private static final String SYNCED_DIALOGUE_KEY = "synced_dialogue";
+    private static final String NAMEPLATE_VISIBILITY_KEY = "nameplate_visibility";
+    private static final String NAMEPLATE_SUBTITLE_KEY = "nameplate_subtitle";
+    private static final String NAMEPLATE_SHOW_SUBTITLE_KEY = "nameplate_show_subtitle";
+    private static final String NAMEPLATE_COLOR_KEY = "nameplate_color";
 
     private @Nullable Identifier profileId;
     /** True until the first tick after a load or a profile change refreshes the look from the active content. */
@@ -94,6 +109,28 @@ public class NpcEntity extends LivingEntity {
     /** The active dialogue graph id synced to clients, or empty when silent or missing. Safe on both sides. */
     public Optional<Identifier> syncedDialogueId() {
         return parseOptionalId(entityData.get(SYNCED_DIALOGUE));
+    }
+
+    /** When this NPC's overhead nameplate should appear, synced from its profile. Safe on both sides. */
+    public NpcNameplate.Visibility nameplateVisibility() {
+        return NpcNameplate.Visibility.parse(entityData.get(NAMEPLATE_VISIBILITY))
+                .orElse(NpcNameplate.Visibility.DEFAULT);
+    }
+
+    /** Optional role badge text synced from the NPC's profile; empty means the default badge. Safe on both sides. */
+    public Optional<Component> nameplateSubtitle() {
+        return entityData.get(NAMEPLATE_SUBTITLE);
+    }
+
+    /** Whether to show the role badge below this NPC's name, synced from its profile. Safe on both sides. */
+    public boolean nameplateShowSubtitle() {
+        return entityData.get(NAMEPLATE_SHOW_SUBTITLE);
+    }
+
+    /** Optional 24-bit RGB fallback name color synced from the NPC's profile. Safe on both sides. */
+    public OptionalInt nameplateColor() {
+        int raw = entityData.get(NAMEPLATE_COLOR);
+        return raw < 0 ? OptionalInt.empty() : OptionalInt.of(raw & 0xFFFFFF);
     }
 
     private static Optional<Identifier> parseOptionalId(String raw) {
@@ -162,6 +199,12 @@ public class NpcEntity extends LivingEntity {
                 .map(Identifier::toString)
                 .orElse("");
         entityData.set(SYNCED_DIALOGUE, dialogueId);
+
+        NpcNameplate plate = profile.map(NpcProfile::effectiveNameplate).orElse(NpcNameplate.DEFAULT);
+        entityData.set(NAMEPLATE_VISIBILITY, plate.visibility().jsonName());
+        entityData.set(NAMEPLATE_SUBTITLE, plate.subtitle());
+        entityData.set(NAMEPLATE_SHOW_SUBTITLE, plate.showSubtitle());
+        entityData.set(NAMEPLATE_COLOR, plate.color().orElse(-1));
     }
 
     @Override
@@ -309,6 +352,10 @@ public class NpcEntity extends LivingEntity {
         builder.define(LOOK_ANIMATIONS, NpcLook.DEFAULT.syncedAnimations());
         builder.define(SYNCED_PROFILE, "");
         builder.define(SYNCED_DIALOGUE, "");
+        builder.define(NAMEPLATE_VISIBILITY, NpcNameplate.Visibility.DEFAULT.jsonName());
+        builder.define(NAMEPLATE_SUBTITLE, Optional.empty());
+        builder.define(NAMEPLATE_SHOW_SUBTITLE, true);
+        builder.define(NAMEPLATE_COLOR, -1);
     }
 
     @Override
@@ -328,6 +375,15 @@ public class NpcEntity extends LivingEntity {
         entityData.set(LOOK_ANIMATIONS, input.getStringOr(LOOK_ANIMATIONS_KEY, NpcLook.DEFAULT.syncedAnimations()));
         entityData.set(SYNCED_PROFILE, this.profileId == null ? "" : this.profileId.toString());
         entityData.set(SYNCED_DIALOGUE, input.getStringOr(SYNCED_DIALOGUE_KEY, ""));
+        entityData.set(
+                NAMEPLATE_VISIBILITY,
+                NpcNameplate.Visibility.parse(
+                                input.getStringOr(NAMEPLATE_VISIBILITY_KEY, NpcNameplate.Visibility.DEFAULT.jsonName()))
+                        .orElse(NpcNameplate.Visibility.DEFAULT)
+                        .jsonName());
+        entityData.set(NAMEPLATE_SUBTITLE, input.read(NAMEPLATE_SUBTITLE_KEY, ComponentSerialization.CODEC));
+        entityData.set(NAMEPLATE_SHOW_SUBTITLE, input.getBooleanOr(NAMEPLATE_SHOW_SUBTITLE_KEY, true));
+        entityData.set(NAMEPLATE_COLOR, input.getIntOr(NAMEPLATE_COLOR_KEY, -1));
         this.lookStale = true;
     }
 
@@ -341,5 +397,10 @@ public class NpcEntity extends LivingEntity {
         output.putString(LOOK_TEXTURE_KEY, entityData.get(LOOK_TEXTURE));
         output.putString(LOOK_ANIMATIONS_KEY, entityData.get(LOOK_ANIMATIONS));
         output.putString(SYNCED_DIALOGUE_KEY, entityData.get(SYNCED_DIALOGUE));
+        output.putString(NAMEPLATE_VISIBILITY_KEY, entityData.get(NAMEPLATE_VISIBILITY));
+        entityData.get(NAMEPLATE_SUBTITLE)
+                .ifPresent(subtitle -> output.store(NAMEPLATE_SUBTITLE_KEY, ComponentSerialization.CODEC, subtitle));
+        output.putBoolean(NAMEPLATE_SHOW_SUBTITLE_KEY, entityData.get(NAMEPLATE_SHOW_SUBTITLE));
+        output.putInt(NAMEPLATE_COLOR_KEY, entityData.get(NAMEPLATE_COLOR));
     }
 }

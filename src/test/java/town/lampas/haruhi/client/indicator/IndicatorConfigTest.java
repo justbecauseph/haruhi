@@ -20,6 +20,10 @@ class IndicatorConfigTest {
         assertFalse(config.ambientGlints());
         assertTrue(config.goldBlockOutline());
         assertTrue(config.xaeroNpcMarkers());
+        assertEquals(NpcNameplateMode.PROXIMITY, config.npcNameplates());
+        assertTrue(config.npcNameplateSubtitle());
+        assertEquals(16.0, config.npcNameplateRange());
+        assertTrue(config.npcNameplateLineOfSight());
     }
 
     @Test
@@ -40,7 +44,36 @@ class IndicatorConfigTest {
                   "xaero_npc_markers": false
                 }
                 """);
-        assertEquals(new IndicatorConfig(false, false, true, false, false), parsed);
+        assertEquals(
+                new IndicatorConfig(
+                        false,
+                        false,
+                        true,
+                        false,
+                        false,
+                        NpcNameplateMode.PROXIMITY,
+                        true,
+                        16.0,
+                        true),
+                parsed);
+    }
+
+    @Test
+    void readsExplicitNameplateSettings() {
+        for (NpcNameplateMode mode : NpcNameplateMode.values()) {
+            IndicatorConfig parsed = IndicatorConfig.parse("""
+                    {
+                      "npc_nameplates": "%s",
+                      "npc_nameplate_subtitle": false,
+                      "npc_nameplate_range": 24.5,
+                      "npc_nameplate_line_of_sight": false
+                    }
+                    """.formatted(mode.jsonName()));
+            assertEquals(mode, parsed.npcNameplates());
+            assertFalse(parsed.npcNameplateSubtitle());
+            assertEquals(24.5, parsed.npcNameplateRange());
+            assertFalse(parsed.npcNameplateLineOfSight());
+        }
     }
 
     @Test
@@ -48,6 +81,12 @@ class IndicatorConfigTest {
         assertEquals(
                 new IndicatorConfig(true, false, false, true, true),
                 IndicatorConfig.parse("{\"crosshair_prompt\": \"yes\", \"proximity_glyph\": false}"));
+        assertEquals(
+                IndicatorConfig.DEFAULT,
+                IndicatorConfig.parse(
+                        "{\"npc_nameplates\": \"far\", \"npc_nameplate_range\": 0, \"npc_nameplate_subtitle\": 1}"));
+        assertEquals(IndicatorConfig.DEFAULT, IndicatorConfig.parse("{\"npc_nameplate_range\": -5}"));
+        assertEquals(IndicatorConfig.DEFAULT, IndicatorConfig.parse("{\"npc_nameplate_range\": 100}"));
         assertEquals(IndicatorConfig.DEFAULT, IndicatorConfig.parse("[]"));
         assertEquals(IndicatorConfig.DEFAULT, IndicatorConfig.parse("not json"));
     }
