@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.Permissions;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
-import town.lampas.haruhi.Haruhi;
+import town.lampas.haruhi.client.HaruhiClientKeys;
 
 /** Client state and optional keybind for the gamemaster-only staff audit overlay ({@code /haruhi audit}). */
 final class StaffAudit {
@@ -26,7 +26,7 @@ final class StaffAudit {
                 "key.haruhi.audit",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_UNKNOWN,
-                KeyMapping.Category.register(Haruhi.id("haruhi"))));
+                HaruhiClientKeys.CATEGORY));
         ClientTickEvents.END_CLIENT_TICK.register(StaffAudit::onEndTick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> enabled = false);
     }

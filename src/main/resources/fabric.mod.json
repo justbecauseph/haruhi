@@ -40,6 +40,8 @@
     "geckolib": ">=5.5.5"
   },
   "suggests": {
-    "jade": ">=26.2.0"
+    "jade": ">=26.2.0",
+    "xaerominimap": ">=26.6.0",
+    "xaeroworldmap": ">=1.47.0"
   }
 }

@@ -64,6 +64,7 @@ class BundleSchemaTest {
         assertAll(
                 () -> assertEquals(sorted(BundleReader.BUNDLE_KEYS), BundleSchema.propertyNames(schema.json()), "bundle"),
                 () -> assertEquals(sorted(BundleReader.NPC_KEYS), properties("npc"), "npc"),
+                () -> assertEquals(sorted(BundleReader.MAP_MARKER_KEYS), properties("mapMarker"), "map_marker"),
                 () -> assertEquals(sorted(GraphReader.GRAPH_KEYS), properties("graph"), "graph"),
                 () -> assertEquals(sorted(NodeReader.NODE_KEYS), properties("node"), "node"),
                 () -> assertEquals(sorted(NodeReader.CHOICE_KEYS), properties("choice"), "choice"),
@@ -131,6 +132,11 @@ class BundleSchemaTest {
                         bundle.add("extensions", element("{\"haruhi_test:ext\": {\"ids\": [\"a\"]}}"))),
                 valid("scale 4", bundle -> npc(bundle).addProperty("scale", 4)),
                 valid("scale 0.01", bundle -> npc(bundle).addProperty("scale", 0.01)),
+                valid("empty map_marker object", bundle -> npc(bundle).add("map_marker", new JsonObject())),
+                valid("map_marker with enabled, label, and color", bundle ->
+                        npc(bundle).add("map_marker", element("{\"enabled\": true, \"label\": \"Guild Clerk\", \"color\": \"#FFD27F\"}"))),
+                valid("map_marker with enabled false", bundle ->
+                        npc(bundle).add("map_marker", element("{\"enabled\": false}"))),
                 valid("a graph speaker_name as a string", bundle ->
                         graph(bundle).addProperty("speaker_name", "Crystal Ball")),
                 valid("a graph speaker_name as a component object", bundle ->
@@ -154,6 +160,13 @@ class BundleSchemaTest {
                 invalid("scale 0", bundle -> npc(bundle).addProperty("scale", 0)),
                 invalid("scale 5", bundle -> npc(bundle).addProperty("scale", 5)),
                 invalid("scale as a string", bundle -> npc(bundle).addProperty("scale", "big")),
+                invalid("map_marker as a boolean", bundle -> npc(bundle).addProperty("map_marker", true)),
+                invalid("map_marker with invalid color", bundle ->
+                        npc(bundle).add("map_marker", element("{\"color\": \"red\"}"))),
+                invalid("map_marker with enabled as a string", bundle ->
+                        npc(bundle).add("map_marker", element("{\"enabled\": \"yes\"}"))),
+                invalid("map_marker with unknown key", bundle ->
+                        npc(bundle).add("map_marker", element("{\"icon\": \"star\"}"))),
                 invalid("a texture that is not an id", bundle -> npc(bundle).addProperty("texture", "Steve.png")),
                 invalid("an NPC key that is not an id", bundle ->
                         bundle.getAsJsonObject("npcs").add("Bad Key", npc(bundle).deepCopy())),

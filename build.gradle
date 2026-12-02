@@ -50,6 +50,16 @@ dependencies {
 	testCompileOnly "maven.modrinth:jade:${project.jade_version}"
 	testRuntimeOnly "maven.modrinth:jade:${project.jade_version}"
 
+	// Xaero's Minimap and World Map integrations are optional client-only features; never published as dependencies.
+	compileOnly "maven.modrinth:xaeros-minimap:${project.xaero_minimap_version}"
+	localRuntime "maven.modrinth:xaeros-minimap:${project.xaero_minimap_version}"
+	testCompileOnly "maven.modrinth:xaeros-minimap:${project.xaero_minimap_version}"
+	testRuntimeOnly "maven.modrinth:xaeros-minimap:${project.xaero_minimap_version}"
+	compileOnly "maven.modrinth:xaeros-world-map:${project.xaero_world_map_version}"
+	localRuntime "maven.modrinth:xaeros-world-map:${project.xaero_world_map_version}"
+	testCompileOnly "maven.modrinth:xaeros-world-map:${project.xaero_world_map_version}"
+	testRuntimeOnly "maven.modrinth:xaeros-world-map:${project.xaero_world_map_version}"
+
 	// PostgreSQL storage adapter, nested in the jar.
 	implementation "org.postgresql:postgresql:${project.postgresql_version}"
 	include "org.postgresql:postgresql:${project.postgresql_version}"
@@ -62,6 +72,46 @@ dependencies {
 	testImplementation "org.testcontainers:testcontainers-junit-jupiter:${project.testcontainers_version}"
 	testImplementation "com.networknt:json-schema-validator:${project.json_schema_validator_version}"
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+def xaeroLibJar = layout.buildDirectory.file('extracted/xaerolib-fabric-26.2-1.8.5.jar')
+
+dependencies {
+	compileOnly files(xaeroLibJar)
+	testCompileOnly files(xaeroLibJar)
+}
+
+def extractXaeroLib = tasks.register('extractXaeroLib') {
+	inputs.files(configurations.compileClasspath)
+	outputs.file(xaeroLibJar)
+	doLast {
+		def worldMap = configurations.compileClasspath.files.find {
+			it.name == "xaeros-world-map-${project.xaero_world_map_version}.jar"
+		}
+		if (worldMap == null) {
+			throw new GradleException("Missing Xaero's World Map ${project.xaero_world_map_version} on compileClasspath")
+		}
+		def nestedName = 'META-INF/jars/xaerolib-fabric-26.2-1.8.5.jar'
+		new java.util.zip.ZipFile(worldMap).withCloseable { zip ->
+			def nested = zip.getEntry(nestedName)
+			if (nested == null) {
+				throw new GradleException("Xaero's World Map is missing ${nestedName}")
+			}
+			def bytes = zip.getInputStream(nested).withCloseable { it.bytes }
+			xaeroLibJar.get().asFile.with { file ->
+				parentFile.mkdirs()
+				file.bytes = bytes
+			}
+		}
+	}
+}
+
+tasks.named('compileJava') {
+	dependsOn extractXaeroLib
+}
+
+tasks.named('compileTestJava') {
+	dependsOn extractXaeroLib
 }
 
 fabricApi {
@@ -77,6 +127,13 @@ fabricApi {
 
 dependencies {
 	gametestCompileOnly "maven.modrinth:jade:${project.jade_version}"
+}
+
+// Xaero integration is client-only; exclude it from the server GameTest runner where XaeroLib's
+// CommonEvents.serverStarting fails before ConfigChannelRegistry freezes.
+configurations.named('gametestRuntimeClasspath') {
+	exclude group: 'maven.modrinth', module: 'xaeros-minimap'
+	exclude group: 'maven.modrinth', module: 'xaeros-world-map'
 }
 
 def gameTestReportFile = layout.buildDirectory.file('test-results/gameTest/TEST-haruhi-gametest.xml')
@@ -165,12 +222,12 @@ publishing {
 				}
 
 				withXml {
-					// GeckoLib and Jade are compile-only and must never reach a consumer's runtime classpath.
+					// GeckoLib, Jade, and Xaero mods are compile-only and must never reach a consumer's runtime classpath.
 					def dependenciesNode = asNode().dependencies[0]
 					if (dependenciesNode != null) {
 						dependenciesNode.dependency.each { dep ->
 							def id = dep.artifactId.text()
-							if (id == 'geckolib' || id == 'jade') {
+							if (id == 'geckolib' || id == 'jade' || id == 'xaeros-minimap' || id == 'xaeros-world-map') {
 								throw new GradleException("${id} leaked into the publication POM")
 							}
 						}
@@ -195,7 +252,7 @@ publishing {
 tasks.named('generateMetadataFileForMavenJavaPublication') {
 	doLast {
 		def metadata = outputs.files.singleFile.text
-		for (def id : ['geckolib', 'jade']) {
+		for (def id : ['geckolib', 'jade', 'xaeros-minimap', 'xaeros-world-map']) {
 			if (metadata.contains(id)) {
 				throw new GradleException("${id} leaked into the publication module metadata")
 			}

@@ -76,9 +76,21 @@
         "animations": { "$ref": "#/$defs/id", "description": "GeckoLib animations id. Default: the model's own animations file, else the humanoid set." },
         "portrait": { "$ref": "#/$defs/id", "description": "Texture id of a square 2D portrait for the dialogue box." },
         "dialogue": { "$ref": "#/$defs/id", "description": "Graph opened on right-click. Must be a graph in this bundle." },
-        "scale": { "type": "number", "exclusiveMinimum": 0, "maximum": 4, "default": 1.0, "description": "Size of the model and the hitbox. Values below 0.0625 act as 0.0625." }
+        "scale": { "type": "number", "exclusiveMinimum": 0, "maximum": 4, "default": 1.0, "description": "Size of the model and the hitbox. Values below 0.0625 act as 0.0625." },
+        "map_marker": { "$ref": "#/$defs/mapMarker", "description": "Optional Xaero's World Map and Minimap marker for placed copies of this NPC. Absent means no marker." }
       },
       "required": ["name", "texture"],
+      "additionalProperties": false
+    },
+
+    "mapMarker": {
+      "description": "Map and minimap marker settings for an NPC profile.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true, "description": "Whether placed copies of this NPC appear on Xaero's World Map and Minimap." },
+        "label": { "$ref": "#/$defs/text", "description": "Label shown on map hover. Default: the NPC's name." },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Hex #RRGGBB frame/pin accent color. Default: #FFD27F." }
+      },
       "additionalProperties": false
     },
 

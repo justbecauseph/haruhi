@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.network.chat.Component;
@@ -20,6 +21,7 @@ import town.lampas.haruhi.content.api.ExtensionContext;
 import town.lampas.haruhi.content.model.ContentBundle;
 import town.lampas.haruhi.content.model.DialogueGraph;
 import town.lampas.haruhi.content.model.FlagNamespace;
+import town.lampas.haruhi.content.model.NpcMapMarker;
 import town.lampas.haruhi.content.model.NpcProfile;
 
 /**
@@ -32,7 +34,9 @@ final class BundleReader {
     static final Set<String> BUNDLE_KEYS = Set.of("schema", "flags", "npcs", "dialogues", "extensions");
     /** The keys an NPC profile may have. Any other key is an error. */
     static final Set<String> NPC_KEYS =
-            Set.of("name", "model", "texture", "animations", "portrait", "dialogue", "scale");
+            Set.of("name", "model", "texture", "animations", "portrait", "dialogue", "scale", "map_marker");
+    /** The keys an NPC {@code map_marker} object may have. Any other key is an error. */
+    static final Set<String> MAP_MARKER_KEYS = Set.of("enabled", "label", "color");
 
     private BundleReader() {}
 
@@ -297,12 +301,34 @@ final class BundleReader {
         Optional<Float> scale = fields.optional("scale", JsonValues::number);
         scale.filter(size -> size <= 0 || size > 4)
                 .ifPresent(size -> fields.add("scale must be above 0 and at most 4"));
+        Optional<NpcMapMarker> mapMarker = fields.optional("map_marker", JsonValues::object)
+                .flatMap(obj -> readMapMarker(obj, where + " map_marker", ops, problems));
 
         if (problems.count() > mark) {
             return Optional.empty();
         }
         return Optional.of(new NpcProfile(
                 id, name.orElseThrow(), model, texture.orElseThrow(), animations, portrait, dialogue,
-                scale.orElse(1.0f)));
+                scale.orElse(1.0f), mapMarker));
+    }
+
+    private static Optional<NpcMapMarker> readMapMarker(
+            JsonObject object,
+            String where,
+            DynamicOps<JsonElement> ops,
+            Problems problems) {
+        int mark = problems.count();
+        Fields fields = new Fields(object, where, problems);
+        fields.allowOnly(MAP_MARKER_KEYS);
+        boolean enabled = fields.optional("enabled", JsonValues::bool).orElse(true);
+        Optional<Component> label = fields.optional("label", JsonValues.text(ops));
+        Optional<Integer> color = fields.optional("color", JsonValues::hexColor);
+        if (problems.count() > mark) {
+            return Optional.empty();
+        }
+        return Optional.of(new NpcMapMarker(
+                enabled,
+                label,
+                color.map(OptionalInt::of).orElseGet(OptionalInt::empty)));
     }
 }

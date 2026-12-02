@@ -1,5 +1,6 @@
 package town.lampas.haruhi.content.model;
 
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -13,6 +14,7 @@ import net.minecraft.resources.Identifier;
  * @param portrait a 2D portrait texture the visual-novel screen shows instead of the 3D model, unless a node overrides it
  * @param dialogue the graph opened when a player interacts with the NPC; empty means the NPC does not talk
  * @param scale render and hitbox scale, 1 by default
+ * @param mapMarker optional Xaero map/minimap marker settings; empty means no marker
  */
 public record NpcProfile(
         Identifier id,
@@ -22,4 +24,33 @@ public record NpcProfile(
         Optional<Identifier> animations,
         Optional<Identifier> portrait,
         Optional<Identifier> dialogue,
-        float scale) {}
+        float scale,
+        Optional<NpcMapMarker> mapMarker) {
+    public NpcProfile {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(model, "model");
+        Objects.requireNonNull(texture, "texture");
+        Objects.requireNonNull(animations, "animations");
+        Objects.requireNonNull(portrait, "portrait");
+        Objects.requireNonNull(dialogue, "dialogue");
+        Objects.requireNonNull(mapMarker, "mapMarker");
+    }
+
+    public NpcProfile(
+            Identifier id,
+            Component name,
+            Optional<Identifier> model,
+            Identifier texture,
+            Optional<Identifier> animations,
+            Optional<Identifier> portrait,
+            Optional<Identifier> dialogue,
+            float scale) {
+        this(id, name, model, texture, animations, portrait, dialogue, scale, Optional.empty());
+    }
+
+    /** True when placed copies of this NPC should appear on Xaero's World Map and Minimap. */
+    public boolean showOnMap() {
+        return mapMarker.map(NpcMapMarker::enabled).orElse(false);
+    }
+}

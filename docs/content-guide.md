@@ -176,6 +176,7 @@ A profile says what an NPC is called, how it looks and which conversation it ope
 | `portrait` | no | none | Texture id of a 2D portrait for the dialogue box. Make it square; it is stretched to a square. |
 | `dialogue` | no | none | Graph id opened when a player right-clicks the NPC. It must be a graph in the same bundle. Without it the NPC does not talk. |
 | `scale` | no | `1.0` | Size of the model and the hitbox. Must be above 0 and at most 4. A value below 0.0625 acts as 0.0625, the smallest value Minecraft's scale attribute allows. |
+| `map_marker` | no | none | Optional `{ "enabled", "label", "color" }` object for showing placed copies of this NPC on Xaero's World Map and Minimap. `enabled` defaults to `true` when the object is present; `label` is text shown on map hover (default: the NPC's `name`); `color` is a `#RRGGBB` accent color (default: `#FFD27F`). World Map markers only appear on explored chunks when zoomed in (`>= 0.5` zoom), and Minimap markers show within 512 blocks. |
 
 The server does not check `model`, `texture`, `animations` or `portrait`: they are client assets. A client that lacks
 one falls back to the built-in humanoid, the Steve skin or the 3D headshot. [Models and

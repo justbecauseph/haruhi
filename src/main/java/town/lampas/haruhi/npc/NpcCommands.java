@@ -80,6 +80,9 @@ final class NpcCommands {
         npc.turnTo(NpcFacing.spawnYaw(pos, source.getPosition(), source.getRotation().y));
         npc.setProfile(profileId);
         level.addFreshEntity(npc);
+        if (NpcLocations.of(level).put(npc.getUUID(), profileId, npc.getX(), npc.getY(), npc.getZ())) {
+            NpcModule.syncMarkersNow(source.getServer());
+        }
         source.sendSuccess(() -> Component.literal("Spawned NPC " + describe(npc)), true);
         return Command.SINGLE_SUCCESS;
     }
@@ -89,6 +92,11 @@ final class NpcCommands {
         Identifier profileId = IdentifierArgument.getId(context, "profile");
         requireProfile(profileId);
         npc.setProfile(profileId);
+        if (npc.level() instanceof ServerLevel level
+                && NpcLocations.of(level).put(npc.getUUID(), profileId, npc.getX(), npc.getY(), npc.getZ())) {
+            NpcModule.markMarkersDirty();
+        }
+        NpcModule.flushMarkersIfDirty(context.getSource().getServer());
         context.getSource().sendSuccess(() -> Component.literal("Set NPC " + describe(npc)), true);
         return Command.SINGLE_SUCCESS;
     }
@@ -97,6 +105,7 @@ final class NpcCommands {
         NpcEntity npc = npcArgument(context);
         String description = describe(npc);
         npc.discard();
+        NpcModule.flushMarkersIfDirty(context.getSource().getServer());
         context.getSource().sendSuccess(() -> Component.literal("Removed NPC " + description), true);
         return Command.SINGLE_SUCCESS;
     }

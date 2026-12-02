@@ -19,7 +19,9 @@ import org.junit.jupiter.api.Test;
  *   <li>no compiled class outside {@code town/lampas/haruhi/client/} may reference {@code com/geckolib/} or
  *       {@code net/minecraft/client/};</li>
  *   <li>no compiled class outside {@code town/lampas/haruhi/compat/jade/} and {@code town/lampas/haruhi/client/jade/}
- *       may reference {@code snownee/jade/}.</li>
+ *       may reference {@code snownee/jade/};</li>
+ *   <li>no compiled class outside {@code town/lampas/haruhi/client/xaero/} may reference Xaero's packages
+ *       ({@code xaero/common/}, {@code xaero/hud/}, {@code xaero/lib/}, {@code xaero/map/}, {@code xaero/minimap/}).</li>
  * </ul>
  * Reads the class files' constant pools as bytes, which is enough to find the internal names.
  */
@@ -27,7 +29,10 @@ class ArchitectureTest {
     private static final String CLIENT_PACKAGE = "town/lampas/haruhi/client/";
     private static final String JADE_COMMON_PACKAGE = "town/lampas/haruhi/compat/jade/";
     private static final String JADE_CLIENT_PACKAGE = "town/lampas/haruhi/client/jade/";
+    private static final String XAERO_CLIENT_PACKAGE = "town/lampas/haruhi/client/xaero/";
     private static final List<String> CLIENT_ONLY = List.of("com/geckolib/", "net/minecraft/client/");
+    private static final List<String> XAERO_ONLY =
+            List.of("xaero/common/", "xaero/hud/", "xaero/lib/", "xaero/map/", "xaero/minimap/");
 
     @Test
     void boundaryRulesHoldAcrossCompiledMainClasses() throws IOException {
@@ -53,6 +58,13 @@ class ArchitectureTest {
                     if (!name.startsWith(JADE_COMMON_PACKAGE) && !name.startsWith(JADE_CLIENT_PACKAGE)
                             && bytes.contains("snownee/jade/")) {
                         violations.add(name + " references snownee/jade/");
+                    }
+                    if (!name.startsWith(XAERO_CLIENT_PACKAGE)) {
+                        for (String forbidden : XAERO_ONLY) {
+                            if (bytes.contains(forbidden)) {
+                                violations.add(name + " references " + forbidden);
+                            }
+                        }
                     }
                 }
             }

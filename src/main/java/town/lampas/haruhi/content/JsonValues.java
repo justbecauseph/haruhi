@@ -53,6 +53,30 @@ final class JsonValues {
         return DataResult.success(value.getAsFloat());
     }
 
+    static DataResult<Boolean> bool(JsonElement value) {
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
+            return DataResult.error(() -> "must be true or false");
+        }
+        return DataResult.success(value.getAsBoolean());
+    }
+
+    static DataResult<Integer> hexColor(JsonElement value) {
+        if (!isString(value)) {
+            return DataResult.error(() -> "must be a #RRGGBB color such as #FFD27F");
+        }
+        String raw = value.getAsString();
+        if (raw.length() != 7 || raw.charAt(0) != '#') {
+            return DataResult.error(() -> "must be a #RRGGBB color such as #FFD27F");
+        }
+        for (int i = 1; i < 7; i++) {
+            char c = raw.charAt(i);
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+                return DataResult.error(() -> "must be a #RRGGBB color such as #FFD27F");
+            }
+        }
+        return DataResult.success(Integer.parseInt(raw.substring(1), 16));
+    }
+
     static DataResult<JsonObject> object(JsonElement value) {
         if (value.isJsonObject()) {
             return DataResult.success(value.getAsJsonObject());

@@ -124,6 +124,11 @@ public class NpcEntity extends LivingEntity {
         this.profileId = id;
         this.lookStale = false;
         refreshLook(HaruhiServices.content().active());
+        if (level() instanceof ServerLevel serverLevel && serverLevel.getEntity(getUUID()) == this) {
+            if (NpcLocations.of(serverLevel).put(getUUID(), id, getX(), getY(), getZ())) {
+                NpcModule.markMarkersDirty();
+            }
+        }
     }
 
     /**
@@ -162,9 +167,28 @@ public class NpcEntity extends LivingEntity {
     @Override
     public void tick() {
         super.tick();
-        if (lookStale && !level().isClientSide()) {
-            lookStale = false;
-            refreshLook(HaruhiServices.content().active());
+        if (level() instanceof ServerLevel serverLevel) {
+            if (lookStale) {
+                lookStale = false;
+                refreshLook(HaruhiServices.content().active());
+            }
+            if (profileId != null
+                    && NpcLocations.of(serverLevel).put(getUUID(), profileId, getX(), getY(), getZ())) {
+                NpcModule.markMarkersDirty();
+            }
+        }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        super.remove(reason);
+        if (level() instanceof ServerLevel serverLevel
+                && (reason == RemovalReason.KILLED
+                        || reason == RemovalReason.DISCARDED
+                        || reason == RemovalReason.CHANGED_DIMENSION)) {
+            if (NpcLocations.of(serverLevel).remove(getUUID())) {
+                NpcModule.markMarkersDirty();
+            }
         }
     }
 

@@ -24,12 +24,18 @@ public final class DialogueClientConfig {
               "crosshair_prompt": true,
               "proximity_glyph": true,
               "ambient_glints": false,
-              "gold_block_outline": true
+              "gold_block_outline": true,
+              "xaero_npc_markers": true
             }
             """.formatted(TEXT_SPEED_KEY);
     private static final Logger LOGGER = LoggerFactory.getLogger("Haruhi/dialogue");
 
     private DialogueClientConfig() {}
+
+    /** Default JSON content for a freshly created {@code config/haruhi-client.json}. */
+    public static String defaultContent() {
+        return DEFAULT_CONTENT;
+    }
 
     /** The text speed in {@code json}, or {@link #DEFAULT_TEXT_SPEED} when it is absent, not a positive number, or not JSON. */
     public static double parseTextSpeed(String json) {
