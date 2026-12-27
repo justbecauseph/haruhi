@@ -13,6 +13,7 @@ import net.minecraft.network.chat.ResolutionContext;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import town.lampas.haruhi.Haruhi;
+import town.lampas.haruhi.dialogue.runtime.PresentedNode;
 import town.lampas.haruhi.dialogue.runtime.VisibleChoice;
 
 /**
@@ -20,10 +21,10 @@ import town.lampas.haruhi.dialogue.runtime.VisibleChoice;
  * {@code score} component shows a score ({@code "name": "@s"} is the player), a {@code selector} component lists the
  * entities it matches, and an {@code nbt} component shows the data it names.
  *
- * <p>Only text from the content bundle is resolved: node text, static choice text, {@code unavailable_message} and the
- * speaker's name. Bundles are written by staff, which is why resolution may run at gamemaster permission, like a sign.
- * The entries of a choice provider come from mod code at run time and may carry player-made text (an item's custom
- * name, say), so they are sent as the provider gave them.
+ * <p>Only text from the content bundle is resolved: static node text, static choice text, {@code unavailable_message}
+ * and the speaker's name. Bundles are written by staff, which is why resolution may run at gamemaster permission, like
+ * a sign. The output of a text provider and the entries of a choice provider come from mod code at run time and may
+ * carry player-made text (a rumour or an item's custom name, say), so they are sent as the provider gave them.
  *
  * <p>Text is resolved only when it is sent. The session keeps the text as written, so the check that a pick still names
  * the entry that was shown is not affected by a score that changed in between. Each part of a text resolves on its own:
@@ -71,6 +72,11 @@ public final class TextResolver {
 
     Optional<Component> resolve(Optional<Component> text) {
         return text.map(this::resolve);
+    }
+
+    /** A node's text: as given when supplied by a text provider, resolved when from the bundle. */
+    Component nodeText(PresentedNode presented) {
+        return presented.providedText().orElseGet(() -> resolve(presented.node().text().orElse(Component.empty())));
     }
 
     /** A choice's text: resolved for a static choice from the bundle, as given for a provider's entry. */

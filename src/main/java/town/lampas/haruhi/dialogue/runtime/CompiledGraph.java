@@ -16,6 +16,7 @@ import town.lampas.haruhi.content.model.DialogueChoice;
 import town.lampas.haruhi.content.model.DialogueGraph;
 import town.lampas.haruhi.content.model.DialogueNode;
 import town.lampas.haruhi.content.model.ProviderSpec;
+import town.lampas.haruhi.content.model.TextProviderSpec;
 import town.lampas.haruhi.content.model.WeightedNext;
 import town.lampas.haruhi.dialogue.api.ActionType;
 import town.lampas.haruhi.dialogue.api.ChoiceProvider;
@@ -25,6 +26,8 @@ import town.lampas.haruhi.dialogue.api.DialogueAction;
 import town.lampas.haruhi.dialogue.api.DialogueCondition;
 import town.lampas.haruhi.dialogue.api.DialogueRegistries;
 import town.lampas.haruhi.dialogue.api.ParseContext;
+import town.lampas.haruhi.dialogue.api.TextProvider;
+import town.lampas.haruhi.dialogue.api.TextProviderType;
 
 /**
  * A dialogue graph with every condition, action and choice provider parsed, ready to run. Built from the content model
@@ -33,14 +36,24 @@ import town.lampas.haruhi.dialogue.api.ParseContext;
 public final class CompiledGraph {
 
     /**
-     * A node: what runs on entry, its router branches and its choices. Text and the fallback {@code next} come from the
-     * source node.
+     * A node: its optional dynamic text provider, what runs on entry, its router branches and its choices. Static text
+     * and the fallback {@code next} come from the source node.
      */
-    public record Node(DialogueNode source, List<DialogueAction> onEnter, List<Branch> branches, List<Choice> choices) {
+    public record Node(
+            DialogueNode source,
+            Optional<TextProvider> textProvider,
+            List<DialogueAction> onEnter,
+            List<Branch> branches,
+            List<Choice> choices) {
         public Node {
+            Objects.requireNonNull(textProvider, "textProvider");
             onEnter = List.copyOf(onEnter);
             branches = List.copyOf(branches);
             choices = List.copyOf(choices);
+        }
+
+        public Node(DialogueNode source, List<DialogueAction> onEnter, List<Branch> branches, List<Choice> choices) {
+            this(source, Optional.empty(), onEnter, branches, choices);
         }
     }
 
@@ -114,6 +127,7 @@ public final class CompiledGraph {
     }
 
     private static Node compileNode(DialogueNode node, ParseContext context) {
+        Optional<TextProvider> textProvider = node.textProvider().map(spec -> textProvider(spec, context));
         List<DialogueAction> onEnter = new ArrayList<>();
         for (ActionSpec spec : node.onEnter()) {
             onEnter.add(action(spec, context));
@@ -130,7 +144,7 @@ public final class CompiledGraph {
         for (DialogueChoice choice : node.choices()) {
             choices.add(compileChoice(choice, context));
         }
-        return new Node(node, onEnter, branches, choices);
+        return new Node(node, textProvider, onEnter, branches, choices);
     }
 
     private static Choice compileChoice(DialogueChoice choice, ParseContext context) {
@@ -161,6 +175,12 @@ public final class CompiledGraph {
     private static ChoiceProvider provider(ProviderSpec spec, ParseContext context) {
         ChoiceProviderType type = DialogueRegistries.provider(spec.type()).orElseThrow(
                 () -> new IllegalStateException(context.where() + "unknown choice provider " + spec.type()));
+        return parsed(type.parse(spec.args(), context));
+    }
+
+    private static TextProvider textProvider(TextProviderSpec spec, ParseContext context) {
+        TextProviderType type = DialogueRegistries.textProvider(spec.type()).orElseThrow(
+                () -> new IllegalStateException(context.where() + "unknown text provider " + spec.type()));
         return parsed(type.parse(spec.args(), context));
     }
 

@@ -15,6 +15,7 @@ import town.lampas.haruhi.content.model.ConditionSpec;
 import town.lampas.haruhi.content.model.DialogueChoice;
 import town.lampas.haruhi.content.model.DialogueNode;
 import town.lampas.haruhi.content.model.ProviderSpec;
+import town.lampas.haruhi.content.model.TextProviderSpec;
 import town.lampas.haruhi.content.model.WeightedNext;
 
 /**
@@ -32,7 +33,7 @@ final class NodeReader {
 
     /** The keys a node may have. Any other key is an error. */
     static final Set<String> NODE_KEYS = Set.of(
-            "random", "text", "speaker", "animation", "portrait", "on_enter", "choices", "next");
+            "random", "text", "text_provider", "speaker", "animation", "portrait", "on_enter", "choices", "next");
     /** The keys a choice may have. Any other key is an error. */
     static final Set<String> CHOICE_KEYS = Set.of(
             "text", "provider", "next", "only_if", "when_unavailable", "unavailable_message", "actions");
@@ -84,12 +85,16 @@ final class NodeReader {
         if (router && fields.has("text")) {
             fields.add("a router node has no text");
         }
+        if (router && fields.has("text_provider")) {
+            fields.add("a router node has no text_provider");
+        }
         if (router && fields.has("choices")) {
             fields.add("a router node has no choices");
         }
         Optional<Component> text = router
                 ? fields.optional("text", JsonValues.text(ops))
                 : fields.required("text", JsonValues.text(ops));
+        Optional<TextProviderSpec> textProvider = fields.optional("text_provider", SpecReader::textProvider);
         List<DialogueChoice> choices = router ? List.of() : readChoices(fields, nodeId, where);
 
         Optional<String> next = fields.optional("next", JsonValues::string);
@@ -101,15 +106,19 @@ final class NodeReader {
         Optional<Identifier> portrait = fields.optional("portrait", JsonValues::identifier);
         List<ActionSpec> onEnter = fields.list("on_enter", SpecReader::action);
         checkTargets(onEnter, where);
-        specs.addAll(firstSpec, onEnter.stream()
-                .map(action -> new SpecSite(SpecSite.Kind.ACTION, graph, nodeId, where, action.type(), action.args()))
-                .toList());
+        List<SpecSite> nodeSpecs = new ArrayList<>();
+        for (ActionSpec action : onEnter) {
+            nodeSpecs.add(new SpecSite(SpecSite.Kind.ACTION, graph, nodeId, where, action.type(), action.args()));
+        }
+        textProvider.ifPresent(spec -> nodeSpecs.add(
+                new SpecSite(SpecSite.Kind.TEXT_PROVIDER, graph, nodeId, where, spec.type(), spec.args())));
+        specs.addAll(firstSpec, nodeSpecs);
 
         if (problems.count() > mark) {
             return Optional.empty();
         }
         return Optional.of(new DialogueNode(
-                nodeId, speaker, text, animation, portrait, onEnter, choices, next, random));
+                nodeId, speaker, text, textProvider, animation, portrait, onEnter, choices, next, random));
     }
 
     /**

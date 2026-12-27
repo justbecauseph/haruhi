@@ -2,7 +2,6 @@ package town.lampas.haruhi.dialogue.presenter;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.network.chat.Component;
 import town.lampas.haruhi.content.model.DialogueNode;
 import town.lampas.haruhi.dialogue.runtime.DialogueSession;
 import town.lampas.haruhi.dialogue.runtime.PresentedNode;
@@ -31,7 +30,7 @@ final class DialogueNodePayloads {
                 source.id(),
                 speaker.entityId(),
                 text.resolve(speaker.name()),
-                text.resolve(source.text().orElse(Component.empty())),
+                text.nodeText(presented),
                 source.animation(),
                 source.portrait().or(speaker::portrait),
                 views);

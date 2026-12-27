@@ -12,10 +12,13 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.server.dialog.ActionButton;
 import net.minecraft.server.dialog.action.Action;
 import net.minecraft.server.dialog.action.StaticAction;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import town.lampas.haruhi.content.model.ContentBundle;
+import town.lampas.haruhi.content.model.DialogueNode;
 import town.lampas.haruhi.dialogue.runtime.DialogueSession;
+import town.lampas.haruhi.dialogue.runtime.PresentedNode;
 import town.lampas.haruhi.dialogue.runtime.VisibleChoice;
 
 class VanillaDialogsTest {
@@ -73,5 +76,20 @@ class VanillaDialogsTest {
             assertEquals("menu", payload.getStringOr("node", ""), "the node the client was sent");
             assertEquals(choice.choiceIndex(), payload.getIntOr("choice", -1), "the index in the shown entries");
         }
+    }
+
+    @Test
+    void textResolverSendsProvidedNodeTextAsGivenAndResolvesStaticFallback() {
+        TextResolver marking = TextResolver.of(text -> Component.literal("resolved " + text.getString()));
+        DialogueNode node = new DialogueNode("hello", Optional.empty(), Optional.of(Component.literal("Fallback.")),
+                Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(), List.of());
+        Identifier graph = Identifier.fromNamespaceAndPath("haruhi", "test/graph");
+
+        PresentedNode withDynamic = new PresentedNode(
+                graph, node, Optional.of(Component.literal("Player said @a")), List.of());
+        PresentedNode withFallback = new PresentedNode(graph, node, Optional.empty(), List.of());
+
+        assertEquals("Player said @a", marking.nodeText(withDynamic).getString());
+        assertEquals("resolved Fallback.", marking.nodeText(withFallback).getString());
     }
 }

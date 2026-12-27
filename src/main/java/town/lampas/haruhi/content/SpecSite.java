@@ -15,6 +15,7 @@ record SpecSite(Kind kind, Identifier graph, String node, String location, Ident
     enum Kind {
         CONDITION,
         ACTION,
-        PROVIDER
+        PROVIDER,
+        TEXT_PROVIDER
     }
 }

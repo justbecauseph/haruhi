@@ -270,8 +270,8 @@ payloads use. The end of a conversation sends `ClientboundClearDialogPacket` to 
 
 ## Extending Haruhi from another mod
 
-Another mod adds its own condition, action and choice-provider types, and bundles then use them by id. Haruhi itself
-registers conditions and actions under the `haruhi` namespace and no providers.
+Another mod adds its own condition, action, choice-provider and text-provider types, and bundles then use them by id.
+Haruhi itself registers conditions and actions under the `haruhi` namespace and no providers.
 
 ### Depending on Haruhi
 
@@ -309,13 +309,14 @@ The dialogue API is in `town.lampas.haruhi.dialogue.api`, and the bundle extensi
 
 ### Registering types
 
-`DialogueRegistries` has three registries, keyed by `Identifier`:
+`DialogueRegistries` has four registries, keyed by `Identifier`:
 
 | Method | Parser type | Parsed value | Runs |
 |---|---|---|---|
 | `registerCondition(id, ConditionType)` | `DataResult<DialogueCondition> parse(JsonObject args, ParseContext context)` | `boolean test(DialogueContext)` | each time the node's choices are worked out, and each time a router tests its branches' `only_if`; must have no side effects |
 | `registerAction(id, ActionType)` | `DataResult<DialogueAction> parse(JsonObject args, ParseContext context)` | `void run(DialogueContext)` | when a node is entered (`on_enter`) or a choice is picked (`actions`) |
 | `registerProvider(id, ChoiceProviderType)` | `DataResult<ChoiceProvider> parse(JsonObject args, ParseContext context)` | `List<ProvidedChoice> provide(DialogueContext)` | each time the node is shown, and again when a pick arrives |
+| `registerTextProvider(id, TextProviderType)` | `DataResult<TextProvider> parse(JsonObject args, ParseContext context)` | `Optional<Component> resolve(DialogueContext)` | each time the node is shown (after `on_enter` and before choices); empty or an exception falls back to the node's static `text` |
 
 - Register from your `onInitialize`. Bundles are first validated when the server has started, after every mod's main
   entrypoint has run. Use your own namespace. Registering an id twice throws
@@ -485,6 +486,21 @@ Optional<String> next, Optional<Component> detail)`, or the same without `detail
   (see the content guide), but entry text is not, because a provider may build it from player-made text such as an
   item's custom name, and resolving that at gamemaster permission would let a player read other players' data. If an
   entry needs a score or selector, resolve it in the provider at a permission you choose.
+
+### Text providers
+
+A node may name a `text_provider` alongside its static `text` (`{"type": "<id>", ...arguments}`). It is not allowed
+on a router node.
+
+`TextProvider.resolve(DialogueContext)` runs on node entry (after `on_enter` actions and before choices) and whenever
+the node is shown again after a refused pick:
+
+- Returning `Optional.of(component)` replaces the node's static `text` for that show. The component is sent **as given**,
+  never resolved for the player as selector, score or NBT JSON, because it may hold untrusted player-authored text.
+  Resolve any dynamic components inside the provider at a permission of your choosing if needed.
+- Returning `Optional.empty()`, returning `null`, or throwing a `RuntimeException` (which is logged cleanly) falls back
+  to the node's static `text`, which is resolved normally for the player.
+- Unlike a choice provider, a text provider does not exempt a graph from reachability checks.
 
 ### Bundle extensions
 

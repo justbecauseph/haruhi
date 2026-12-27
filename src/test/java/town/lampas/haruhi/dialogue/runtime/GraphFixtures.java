@@ -13,12 +13,14 @@ import town.lampas.haruhi.content.model.ContentBundle;
 import town.lampas.haruhi.content.model.DialogueChoice;
 import town.lampas.haruhi.content.model.DialogueNode;
 import town.lampas.haruhi.content.model.ProviderSpec;
+import town.lampas.haruhi.content.model.TextProviderSpec;
 import town.lampas.haruhi.content.model.WeightedNext;
 import town.lampas.haruhi.dialogue.api.ChoiceProvider;
 import town.lampas.haruhi.dialogue.api.DialogueAction;
 import town.lampas.haruhi.dialogue.api.DialogueCondition;
 import town.lampas.haruhi.dialogue.api.DialogueFlags;
 import town.lampas.haruhi.dialogue.api.ProvidedChoice;
+import town.lampas.haruhi.dialogue.api.TextProvider;
 import town.lampas.haruhi.storage.FlagKey;
 
 /** Hand-built graphs and a map-backed flag store, so the runner runs without a server. */
@@ -83,6 +85,29 @@ final class GraphFixtures {
         DialogueNode source = new DialogueNode(id, Optional.empty(), Optional.of(Component.literal(text)),
                 Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.ofNullable(next), List.of());
         return new CompiledGraph.Node(source, List.of(onEnter), List.of(), choices);
+    }
+
+    /** A node with a dynamic text provider alongside its static fallback text. */
+    static CompiledGraph.Node nodeWithTextProvider(
+            String id,
+            String fallbackText,
+            TextProvider textProvider,
+            String next,
+            List<CompiledGraph.Choice> choices,
+            DialogueAction... onEnter) {
+        DialogueNode source = new DialogueNode(
+                id,
+                Optional.empty(),
+                Optional.of(Component.literal(fallbackText)),
+                Optional.of(new TextProviderSpec(Identifier.fromNamespaceAndPath("haruhi", "test/text"),
+                        new JsonObject())),
+                Optional.empty(),
+                Optional.empty(),
+                List.of(),
+                List.of(),
+                Optional.ofNullable(next),
+                List.of());
+        return new CompiledGraph.Node(source, Optional.of(textProvider), List.of(onEnter), List.of(), choices);
     }
 
     /** A router: no text, one weighted pick over its branches, none of them gated. */

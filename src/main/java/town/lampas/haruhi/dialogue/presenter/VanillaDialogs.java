@@ -53,7 +53,7 @@ public final class VanillaDialogs {
         Speaker speaker = Speaker.of(session, presented.node());
         Component name = resolver.resolve(speaker.name());
         Component title = name.getString().isEmpty() ? Component.literal("Dialogue") : name;
-        Component text = resolver.resolve(presented.node().text().orElse(Component.empty()));
+        Component text = resolver.nodeText(presented);
         List<DialogBody> body = List.of(new PlainMessage(text, PlainMessage.DEFAULT_WIDTH));
         String node = presented.node().id();
 

@@ -128,7 +128,8 @@
     "node": {
       "type": "object",
       "properties": {
-        "text": { "$ref": "#/$defs/text", "description": "What the speaker says. Required on every node except a router." },
+        "text": { "$ref": "#/$defs/text", "description": "What the speaker says. Required on every node except a router. Used as fallback when text_provider returns empty or fails." },
+        "text_provider": { "$ref": "#/$defs/textProvider", "description": "Optional text provider registered by another mod that supplies dynamic body text when the node is entered; falls back to text when empty or on error. Not allowed on a router." },
         "choices": { "type": "array", "items": { "$ref": "#/$defs/choice" }, "description": "Choices, shown in order." },
         "next": { "type": "string", "description": "Node to move to on continue. On a menu it is used only when every choice is hidden. On a router it is used only when no branch can be picked because their only_if conditions fail; without it the conversation then ends." },
         "random": {
@@ -144,7 +145,7 @@
       },
       "additionalProperties": false,
       "if": { "required": ["random"] },
-      "then": { "not": { "anyOf": [{ "required": ["text"] }, { "required": ["choices"] }] } },
+      "then": { "not": { "anyOf": [{ "required": ["text"] }, { "required": ["text_provider"] }, { "required": ["choices"] }] } },
       "else": { "required": ["text"] }
     },
 
@@ -176,6 +177,13 @@
 
     "provider": {
       "description": "A choice provider registered by another mod: {\"type\": \"<id>\", ...arguments}. Haruhi registers none.",
+      "type": "object",
+      "properties": { "type": { "$ref": "#/$defs/id" } },
+      "required": ["type"]
+    },
+
+    "textProvider": {
+      "description": "A text provider registered by another mod: {\"type\": \"<id>\", ...arguments}. Haruhi registers none.",
       "type": "object",
       "properties": { "type": { "$ref": "#/$defs/id" } },
       "required": ["type"]

@@ -155,6 +155,11 @@ class BundleSchemaTest {
                         graph(bundle).add("speaker_name", element("{\"text\":\"Crystal Ball\",\"color\":\"aqua\"}"))),
                 valid("a provider choice", bundle ->
                         choices(bundle).add(element("{\"provider\": {\"type\": \"haruhi_test:provider\"}}"))),
+                valid("a node with a text_provider", bundle ->
+                        node(bundle, "bye").add("text_provider", element("{\"type\": \"haruhi_test:text_provider\"}"))),
+                valid("a node with a text_provider and arguments", bundle ->
+                        node(bundle, "bye").add("text_provider",
+                                element("{\"type\": \"haruhi_test:text_provider_strict\", \"key\": \"rumour\"}"))),
 
                 invalid("a $schema key", bundle -> bundle.addProperty("$schema", "./bundle.schema.json")),
                 invalid("schema 2", bundle -> bundle.addProperty("schema", 2)),
@@ -213,6 +218,20 @@ class BundleSchemaTest {
                     routerStart(bundle);
                     node(bundle, "route").addProperty("text", "Hello.");
                 }),
+                invalid("a router with text_provider", bundle -> {
+                    routerStart(bundle);
+                    node(bundle, "route").add("text_provider", element("{\"type\": \"haruhi_test:text_provider\"}"));
+                }),
+                invalid("a node with text_provider but no static text", bundle -> {
+                    node(bundle, "bye").remove("text");
+                    node(bundle, "bye").add("text_provider", element("{\"type\": \"haruhi_test:text_provider\"}"));
+                }),
+                invalid("a text_provider without type", bundle ->
+                        node(bundle, "bye").add("text_provider", new JsonObject())),
+                invalid("a text_provider whose type is not an id", bundle ->
+                        node(bundle, "bye").add("text_provider", element("{\"type\": \"Not An Id\"}"))),
+                invalid("a text_provider that is not an object", bundle ->
+                        node(bundle, "bye").addProperty("text_provider", "haruhi_test:text_provider")),
                 invalid("a router with choices", bundle -> {
                     routerStart(bundle);
                     node(bundle, "route").add("choices", new JsonArray());

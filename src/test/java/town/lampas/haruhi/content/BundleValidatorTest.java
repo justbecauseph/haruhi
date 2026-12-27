@@ -22,6 +22,7 @@ import town.lampas.haruhi.content.model.DialogueChoice;
 import town.lampas.haruhi.content.model.DialogueGraph;
 import town.lampas.haruhi.content.model.DialogueNode;
 import town.lampas.haruhi.content.model.NpcProfile;
+import town.lampas.haruhi.content.model.TextProviderSpec;
 import town.lampas.haruhi.dialogue.api.DialogueRegistries;
 
 import static town.lampas.haruhi.content.ContentTestSupport.GRAPH;
@@ -755,5 +756,56 @@ class BundleValidatorTest {
         graph(styled).add("speaker_name", JsonParser.parseString("{\"text\":\"Crystal Ball\",\"color\":\"aqua\"}"));
         assertEquals(Optional.of("Crystal Ball"),
                 bundleOf(validate(styled)).dialogues().get(id(GRAPH)).speakerName().map(Component::getString));
+    }
+
+    @Test
+    void textProviderParsesIntoNodeRecordWithArgsWithoutType() {
+        JsonObject bundle = baseBundle();
+        node(bundle, "bye").add("text_provider", JsonParser.parseString(
+                "{\"type\":\"haruhi_test:text_provider_strict\",\"key\":\"tavern\"}"));
+        DialogueNode bye = bundleOf(validate(bundle)).dialogues().get(id(GRAPH)).nodes().get("bye");
+        TextProviderSpec spec = bye.textProvider().orElseThrow();
+        assertEquals(id("haruhi_test:text_provider_strict"), spec.type());
+        assertEquals("tavern", spec.args().get("key").getAsString());
+        assertFalse(spec.args().has("type"));
+    }
+
+    @Test
+    void unregisteredTextProviderNamesTheId() {
+        JsonObject bundle = baseBundle();
+        node(bundle, "bye").add("text_provider", JsonParser.parseString("{\"type\":\"haruhi_test:missing_text\"}"));
+        assertEquals(List.of(GRAPH + "#bye: text provider haruhi_test:missing_text is not registered"),
+                problems(validate(bundle)));
+    }
+
+    @Test
+    void invalidTextProviderArgumentsAreReportedInOnePass() {
+        JsonObject bundle = baseBundle();
+        npc(bundle).remove("name");
+        node(bundle, "bye").add("text_provider", JsonParser.parseString(
+                "{\"type\":\"haruhi_test:text_provider_strict\",\"wrong\":1}"));
+        List<String> lines = problems(validate(bundle));
+        assertEquals(Set.of(
+                        "npc " + NPC + ": name is required",
+                        GRAPH + "#bye: haruhi_test:text_provider_strict requires a non-empty string 'key'"),
+                Set.copyOf(lines));
+    }
+
+    @Test
+    void routerNodeHasNoTextProvider() {
+        JsonObject bundle = baseBundle();
+        addNode(bundle, "pick",
+                "{\"random\":[{\"node\":\"bye\",\"weight\":1}],\"text_provider\":{\"type\":\"haruhi_test:text_provider\"}}");
+        node(bundle, "hello").getAsJsonArray("choices").get(0).getAsJsonObject().addProperty("next", "pick");
+        assertEquals(List.of(GRAPH + "#pick: a router node has no text_provider"), problems(validate(bundle)));
+    }
+
+    @Test
+    void textProviderDoesNotExemptGraphFromReachability() {
+        JsonObject bundle = baseBundle();
+        node(bundle, "hello").add("text_provider", JsonParser.parseString("{\"type\":\"haruhi_test:text_provider\"}"));
+        addNode(bundle, "orphan", "{\"text\":\"Unreachable.\"}");
+        assertEquals(List.of(GRAPH + "#orphan: node is not reachable from start 'hello'"),
+                problems(validate(bundle)));
     }
 }

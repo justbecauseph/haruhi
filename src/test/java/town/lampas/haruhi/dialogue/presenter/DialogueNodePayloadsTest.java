@@ -130,4 +130,31 @@ class DialogueNodePayloadsTest {
 
         assertEquals("resolved Crystal Ball", payload.speakerName().getString());
     }
+
+    @Test
+    void providedNodeTextIsSentAsGivenWithoutResolution() {
+        DialogueNode node = new DialogueNode("hello", Optional.of(GREETER), Optional.of(Component.literal("Static.")),
+                Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(), List.of());
+        PresentedNode presented = new PresentedNode(
+                GRAPH, node, Optional.of(Component.literal("Dynamic rumour @a")), List.of());
+
+        DialogueNodePayload payload =
+                DialogueNodePayloads.node(session(profile(Optional.empty())), presented, MARKING);
+
+        assertEquals("resolved Greeter", payload.speakerName().getString(), "speaker name still resolves");
+        assertEquals("Dynamic rumour @a", payload.text().getString(),
+                "text from a TextProvider must never be passed through TextResolver");
+    }
+
+    @Test
+    void emptyProvidedNodeTextFallsBackToResolvedStaticText() {
+        DialogueNode node = new DialogueNode("hello", Optional.of(GREETER), Optional.of(Component.literal("Static.")),
+                Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(), List.of());
+        PresentedNode presented = new PresentedNode(GRAPH, node, Optional.empty(), List.of());
+
+        DialogueNodePayload payload =
+                DialogueNodePayloads.node(session(profile(Optional.empty())), presented, MARKING);
+
+        assertEquals("resolved Static.", payload.text().getString());
+    }
 }

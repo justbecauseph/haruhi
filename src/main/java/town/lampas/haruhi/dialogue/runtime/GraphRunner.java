@@ -3,6 +3,7 @@ package town.lampas.haruhi.dialogue.runtime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import town.lampas.haruhi.Haruhi;
 import town.lampas.haruhi.content.model.WeightedNext;
@@ -56,15 +57,15 @@ public final class GraphRunner {
             if (session.presented().isEmpty() && fresh.isEmpty()) {
                 return advance(session, null, node.get().source().next());
             }
-            return refused(present(session, nodeId, node.get(), fresh));
+            return refused(present(session, nodeId, node.get(), resolveText(session, nodeId, node.get()), fresh));
         }
         if (index < 0 || index >= session.presented().size() || index >= fresh.size()) {
-            return refused(present(session, nodeId, node.get(), fresh));
+            return refused(present(session, nodeId, node.get(), resolveText(session, nodeId, node.get()), fresh));
         }
         VisibleChoice sent = session.presented().get(index);
         VisibleChoice now = fresh.get(index);
         if (!now.enabled() || !sent.isSameChoice(now)) {
-            return refused(present(session, nodeId, node.get(), fresh));
+            return refused(present(session, nodeId, node.get(), resolveText(session, nodeId, node.get()), fresh));
         }
         RunContext context = RunContext.of(session, nodeId);
         if (!runAll(session, nodeId, now.actions(), context)) {
@@ -129,11 +130,12 @@ public final class GraphRunner {
                 nodeId = branch.get();
                 continue;
             }
+            Optional<Component> providedText = resolveText(session, nodeId, node);
             Optional<List<VisibleChoice>> visible = visibleChoices(session, nodeId, node);
             if (visible.isEmpty()) {
                 return new Step.Ended();
             }
-            return present(session, nodeId, node, visible.get());
+            return present(session, nodeId, node, providedText, visible.get());
         }
         Haruhi.LOGGER.error("Dialogue {} entered more than {} nodes in one step; ending the conversation",
                 session.graphId(), MAX_HOPS);
@@ -191,9 +193,38 @@ public final class GraphRunner {
         return next.isPresent() ? enter(session, next.get()) : new Step.Ended();
     }
 
-    private Step present(DialogueSession session, String nodeId, CompiledGraph.Node node, List<VisibleChoice> choices) {
+    /**
+     * Dynamic body text from the node's text provider, if any. Returns empty to fall back to the node's static text
+     * when the provider is absent, returns empty or null, or throws (logged cleanly).
+     */
+    private static Optional<Component> resolveText(
+            DialogueSession session, String nodeId, CompiledGraph.Node node) {
+        if (node.textProvider().isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            Optional<Component> result = node.textProvider().get().resolve(RunContext.of(session, nodeId));
+            if (result == null) {
+                Haruhi.LOGGER.error("Text provider at {}#{} returned null; falling back to static text",
+                        session.graphId(), nodeId);
+                return Optional.empty();
+            }
+            return result;
+        } catch (RuntimeException e) {
+            Haruhi.LOGGER.error("Text provider failed at {}#{}; falling back to static text",
+                    session.graphId(), nodeId, e);
+            return Optional.empty();
+        }
+    }
+
+    private Step present(
+            DialogueSession session,
+            String nodeId,
+            CompiledGraph.Node node,
+            Optional<Component> providedText,
+            List<VisibleChoice> choices) {
         session.present(nodeId, choices);
-        return new Step.Show(new PresentedNode(session.graphId(), node.source(), choices));
+        return new Step.Show(new PresentedNode(session.graphId(), node.source(), providedText, choices));
     }
 
     /** Runs the actions in order. An action that throws ends the conversation: the caller returns false. */

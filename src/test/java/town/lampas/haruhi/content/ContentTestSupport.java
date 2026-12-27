@@ -22,6 +22,7 @@ import town.lampas.haruhi.dialogue.api.DialogueAction;
 import town.lampas.haruhi.dialogue.api.DialogueCondition;
 import town.lampas.haruhi.dialogue.api.DialogueRegistries;
 import town.lampas.haruhi.dialogue.api.ParseContext;
+import town.lampas.haruhi.dialogue.api.TextProvider;
 import town.lampas.haruhi.storage.FlagKey;
 
 /**
@@ -274,6 +275,22 @@ final class ContentTestSupport {
         if (DialogueRegistries.provider(id("haruhi_test:provider")).isEmpty()) {
             DialogueRegistries.registerProvider(id("haruhi_test:provider"), (args, context) -> {
                 ChoiceProvider provider = ctx -> List.of();
+                return DataResult.success(provider);
+            });
+        }
+        if (DialogueRegistries.textProvider(id("haruhi_test:text_provider")).isEmpty()) {
+            DialogueRegistries.registerTextProvider(id("haruhi_test:text_provider"), (args, context) -> {
+                TextProvider provider = ctx -> Optional.empty();
+                return DataResult.success(provider);
+            });
+        }
+        if (DialogueRegistries.textProvider(id("haruhi_test:text_provider_strict")).isEmpty()) {
+            DialogueRegistries.registerTextProvider(id("haruhi_test:text_provider_strict"), (args, context) -> {
+                JsonElement key = args.get("key");
+                if (args.size() != 1 || key == null || !JsonValues.isString(key) || key.getAsString().isEmpty()) {
+                    return DataResult.error(() -> "haruhi_test:text_provider_strict requires a non-empty string 'key'");
+                }
+                TextProvider provider = ctx -> Optional.empty();
                 return DataResult.success(provider);
             });
         }

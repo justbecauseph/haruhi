@@ -30,6 +30,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.ScoreContents;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundShowDialogPacket;
 import net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket;
@@ -71,6 +72,7 @@ import town.lampas.haruhi.dialogue.api.DialogueFlags;
 import town.lampas.haruhi.dialogue.api.DialogueRegistries;
 import town.lampas.haruhi.dialogue.api.DialogueSpeaker;
 import town.lampas.haruhi.dialogue.api.ParseContext;
+import town.lampas.haruhi.dialogue.api.TextProvider;
 import town.lampas.haruhi.dialogue.builtin.Builtins;
 import town.lampas.haruhi.dialogue.flags.CharacterStore;
 import town.lampas.haruhi.dialogue.presenter.VanillaDialogs;
@@ -852,6 +854,191 @@ public final class DialogueGameTests {
                     sessions().close(player);
                 })
                 .thenSucceed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void textProviderSendsDynamicTextAndNeverResolvesSelectorsOrScores(GameTestHelper helper) {
+        ensureTestTextProvidersRegistered();
+        Subject subject = new Subject();
+        Identifier dynamicGraph = Identifier.fromNamespaceAndPath("haruhi_gametest", "dynamic_text");
+        Identifier untrustedGraph = Identifier.fromNamespaceAndPath("haruhi_gametest", "untrusted_text");
+        helper.startSequence()
+                .thenWaitUntil(() -> requireStartupComplete(helper))
+                .thenExecute(() -> subject.client = joinClient(helper, UUID.randomUUID()))
+                .thenWaitUntil(() -> flagsOf(helper, subject.client.player()))
+                .thenExecute(() -> {
+                    ServerPlayer player = subject.client.player();
+                    Scoreboard scoreboard = helper.getLevel().getServer().getScoreboard();
+                    Objective objective = scoreboard.getObjective("haruhi_fixture_text_score");
+                    if (objective == null) {
+                        objective = scoreboard.addObjective("haruhi_fixture_text_score", ObjectiveCriteria.DUMMY,
+                                Component.literal("Text score"), ObjectiveCriteria.RenderType.INTEGER, false, null);
+                    }
+                    scoreboard.getOrCreatePlayerScore(player, objective).set(7);
+                    try {
+                        activateInlineBundle(helper, TEXT_PROVIDER_BUNDLE);
+                        subject.client.dialogsSent();
+
+                        helper.assertTrue(sessions().open(player, dynamicGraph, null),
+                                "the dynamic text graph should open");
+                        Component dynamicBody = onlyDialogBody(helper, subject.client.dialogsSent());
+                        helper.assertValueEqual(dynamicBody.getString(), "Fresh word from tavern: " + player.getScoreboardName(),
+                                "dynamic text from TextProvider replaces the static text");
+
+                        helper.assertTrue(sessions().open(player, untrustedGraph, null),
+                                "the untrusted text graph should open");
+                        Component untrustedBody = onlyDialogBody(helper, subject.client.dialogsSent());
+                        helper.assertValueEqual(untrustedBody.getString(),
+                                "Rumour: @a /op @s {\"selector\":\"@a\"} score=",
+                                "selector/command literals and ScoreContents must not be resolved for the player");
+                        helper.assertTrue(untrustedBody.getSiblings().stream()
+                                        .anyMatch(part -> part.getContents() instanceof ScoreContents),
+                                "ScoreContents inside TextProvider output stays unresolved instead of evaluating to 7");
+                        sessions().close(player);
+                    } finally {
+                        scoreboard.removeObjective(objective);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void textProviderEmptyAndErrorFallBackToResolvedStaticText(GameTestHelper helper) {
+        ensureTestTextProvidersRegistered();
+        Subject subject = new Subject();
+        Identifier emptyGraph = Identifier.fromNamespaceAndPath("haruhi_gametest", "empty_text");
+        Identifier throwingGraph = Identifier.fromNamespaceAndPath("haruhi_gametest", "throwing_text");
+        helper.startSequence()
+                .thenWaitUntil(() -> requireStartupComplete(helper))
+                .thenExecute(() -> subject.client = joinClient(helper, UUID.randomUUID()))
+                .thenWaitUntil(() -> flagsOf(helper, subject.client.player()))
+                .thenExecute(() -> {
+                    ServerPlayer player = subject.client.player();
+                    Scoreboard scoreboard = helper.getLevel().getServer().getScoreboard();
+                    Objective objective = scoreboard.getObjective("haruhi_fixture_text_score");
+                    if (objective == null) {
+                        objective = scoreboard.addObjective("haruhi_fixture_text_score", ObjectiveCriteria.DUMMY,
+                                Component.literal("Text score"), ObjectiveCriteria.RenderType.INTEGER, false, null);
+                    }
+                    scoreboard.getOrCreatePlayerScore(player, objective).set(7);
+                    try {
+                        activateInlineBundle(helper, TEXT_PROVIDER_BUNDLE);
+                        subject.client.dialogsSent();
+
+                        helper.assertTrue(sessions().open(player, emptyGraph, null),
+                                "the empty text_provider graph should open");
+                        Component emptyFallback = onlyDialogBody(helper, subject.client.dialogsSent());
+                        helper.assertValueEqual(emptyFallback.getString(), "Fallback score: 7",
+                                "Optional.empty() falls back to static text, which is resolved for the player");
+
+                        helper.assertTrue(sessions().open(player, throwingGraph, null),
+                                "the throwing text_provider graph should open");
+                        helper.assertTrue(sessions().isInDialogue(player),
+                                "a throwing text_provider falls back instead of ending the conversation");
+                        Component errorFallback = onlyDialogBody(helper, subject.client.dialogsSent());
+                        helper.assertValueEqual(errorFallback.getString(), "Quiet night.",
+                                "an exception in TextProvider falls back to static text");
+                        sessions().close(player);
+                    } finally {
+                        scoreboard.removeObjective(objective);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static final String TEXT_PROVIDER_BUNDLE = """
+            {
+              "schema": 1,
+              "dialogues": {
+                "haruhi_gametest:dynamic_text": {
+                  "start": "line",
+                  "nodes": {
+                    "line": {
+                      "text": "Static fallback.",
+                      "text_provider": { "type": "haruhi_gametest:dynamic", "room": "tavern" }
+                    }
+                  }
+                },
+                "haruhi_gametest:untrusted_text": {
+                  "start": "line",
+                  "nodes": {
+                    "line": {
+                      "text": "Static fallback.",
+                      "text_provider": { "type": "haruhi_gametest:untrusted" }
+                    }
+                  }
+                },
+                "haruhi_gametest:empty_text": {
+                  "start": "line",
+                  "nodes": {
+                    "line": {
+                      "text": ["Fallback score: ", { "score": { "name": "@s", "objective": "haruhi_fixture_text_score" } }],
+                      "text_provider": { "type": "haruhi_gametest:empty" }
+                    }
+                  }
+                },
+                "haruhi_gametest:throwing_text": {
+                  "start": "line",
+                  "nodes": {
+                    "line": {
+                      "text": "Quiet night.",
+                      "text_provider": { "type": "haruhi_gametest:throws" }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+    private static void ensureTestTextProvidersRegistered() {
+        Identifier dynamicId = Identifier.fromNamespaceAndPath("haruhi_gametest", "dynamic");
+        if (DialogueRegistries.textProvider(dynamicId).isEmpty()) {
+            DialogueRegistries.registerTextProvider(dynamicId, (args, context) -> {
+                String room = args.get("room").getAsString();
+                TextProvider provider = ctx -> Optional.of(
+                        Component.literal("Fresh word from " + room + ": " + ctx.player().getScoreboardName()));
+                return DataResult.success(provider);
+            });
+        }
+        Identifier untrustedId = Identifier.fromNamespaceAndPath("haruhi_gametest", "untrusted");
+        if (DialogueRegistries.textProvider(untrustedId).isEmpty()) {
+            DialogueRegistries.registerTextProvider(untrustedId, (args, context) -> {
+                TextProvider provider = ctx -> Optional.of(Component.empty()
+                        .append(Component.literal("Rumour: @a /op @s {\"selector\":\"@a\"} score="))
+                        .append(Component.score("@s", "haruhi_fixture_text_score")));
+                return DataResult.success(provider);
+            });
+        }
+        Identifier emptyId = Identifier.fromNamespaceAndPath("haruhi_gametest", "empty");
+        if (DialogueRegistries.textProvider(emptyId).isEmpty()) {
+            DialogueRegistries.registerTextProvider(emptyId, (args, context) -> {
+                TextProvider provider = ctx -> Optional.empty();
+                return DataResult.success(provider);
+            });
+        }
+        Identifier throwsId = Identifier.fromNamespaceAndPath("haruhi_gametest", "throws");
+        if (DialogueRegistries.textProvider(throwsId).isEmpty()) {
+            DialogueRegistries.registerTextProvider(throwsId, (args, context) -> {
+                TextProvider provider = ctx -> {
+                    throw new IllegalStateException("injected text provider failure");
+                };
+                return DataResult.success(provider);
+            });
+        }
+    }
+
+    private static void activateInlineBundle(GameTestHelper helper, String json) {
+        DataResult<ContentBundle> bundle = HaruhiServices.content().parseAndValidate(json);
+        helper.assertTrue(bundle.result().isPresent(),
+                "inline bundle must validate: " + bundle.error().map(error -> error.message()).orElse("?"));
+        HaruhiServices.content().activateUnstored(bundle.result().orElseThrow());
+    }
+
+    private static Component onlyDialogBody(GameTestHelper helper, List<Dialog> sent) {
+        helper.assertValueEqual(sent.size(), 1, "one dialog is sent");
+        helper.assertTrue(sent.get(0).common().body().get(0) instanceof PlainMessage,
+                "dialog body is a PlainMessage");
+        return ((PlainMessage) sent.get(0).common().body().get(0)).contents();
     }
 
     private static DialogueAnchor anchorAtPlayer(ServerPlayer player, double maxDistance) {

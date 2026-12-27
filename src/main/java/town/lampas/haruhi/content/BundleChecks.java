@@ -23,6 +23,7 @@ import town.lampas.haruhi.dialogue.api.ChoiceProviderType;
 import town.lampas.haruhi.dialogue.api.ConditionType;
 import town.lampas.haruhi.dialogue.api.DialogueRegistries;
 import town.lampas.haruhi.dialogue.api.ParseContext;
+import town.lampas.haruhi.dialogue.api.TextProviderType;
 
 /**
  * The checks that need the whole bundle: every condition, action and provider parses through
@@ -42,6 +43,7 @@ final class BundleChecks {
                 case CONDITION -> checkCondition(context, site, problems);
                 case ACTION -> checkAction(context, site, problems);
                 case PROVIDER -> checkProvider(context, site, problems);
+                case TEXT_PROVIDER -> checkTextProvider(context, site, problems);
             }
         }
     }
@@ -92,6 +94,15 @@ final class BundleChecks {
         Optional<ChoiceProviderType> type = DialogueRegistries.provider(site.type());
         if (type.isEmpty()) {
             problems.add(site.location(), "choice provider " + site.type() + " is not registered");
+            return;
+        }
+        parse(context, site.location(), problems, () -> type.get().parse(site.args(), context));
+    }
+
+    private static void checkTextProvider(ParseContext context, SpecSite site, Problems problems) {
+        Optional<TextProviderType> type = DialogueRegistries.textProvider(site.type());
+        if (type.isEmpty()) {
+            problems.add(site.location(), "text provider " + site.type() + " is not registered");
             return;
         }
         parse(context, site.location(), problems, () -> type.get().parse(site.args(), context));

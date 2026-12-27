@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
@@ -601,5 +602,82 @@ class GraphRunnerTest {
             }
         }
         assertEquals(0.5, (double) tookA / draws, 0.03, "equal weights take each branch about half the time");
+    }
+
+    @Test
+    void textProviderSuppliesDynamicTextAfterOnEnterAndBeforeChoices() {
+        FakeFlags flags = new FakeFlags();
+        List<String> order = new ArrayList<>();
+        CompiledGraph graph = GraphFixtures.graph("tavern",
+                GraphFixtures.nodeWithTextProvider(
+                        "tavern",
+                        "Quiet night.",
+                        ctx -> {
+                            order.add("text:" + ctx.flags().get(GraphFixtures.MET));
+                            return Optional.of(Component.literal("Word from the docks."));
+                        },
+                        null,
+                        List.of(GraphFixtures.providing(GraphFixtures.ALWAYS, ctx -> {
+                            order.add("choices");
+                            return List.of(GraphFixtures.entry("Listen", true, null, DialogueAction.NONE));
+                        })),
+                        ctx -> {
+                            ctx.flags().set(GraphFixtures.MET, 2);
+                            order.add("on_enter");
+                        }));
+
+        PresentedNode shown = shown(runner.start(GraphFixtures.session(1, graph, flags, 1, 7)));
+        assertEquals(Optional.of("Word from the docks."), shown.providedText().map(Component::getString));
+        assertEquals(List.of("on_enter", "text:2", "choices"), order);
+    }
+
+    @Test
+    void textProviderReturningEmptyFallsBackToStaticText() {
+        CompiledGraph graph = GraphFixtures.graph("tavern",
+                GraphFixtures.nodeWithTextProvider("tavern", "Quiet night.", ctx -> Optional.empty(), null, List.of()));
+
+        PresentedNode shown = shown(runner.start(GraphFixtures.session(1, graph, new FakeFlags(), 1, 7)));
+        assertEquals(Optional.empty(), shown.providedText());
+        assertEquals(Optional.of("Quiet night."), shown.node().text().map(Component::getString));
+    }
+
+    @Test
+    void textProviderReturningNullFallsBackToStaticText() {
+        CompiledGraph graph = GraphFixtures.graph("tavern",
+                GraphFixtures.nodeWithTextProvider("tavern", "Quiet night.", ctx -> null, null, List.of()));
+
+        PresentedNode shown = shown(runner.start(GraphFixtures.session(1, graph, new FakeFlags(), 1, 7)));
+        assertEquals(Optional.empty(), shown.providedText());
+    }
+
+    @Test
+    void textProviderThrowingFallsBackToStaticTextWithoutEndingConversation() {
+        CompiledGraph graph = GraphFixtures.graph("tavern",
+                GraphFixtures.nodeWithTextProvider("tavern", "Quiet night.", ctx -> {
+                    throw new IllegalStateException("database offline");
+                }, null, List.of()));
+
+        PresentedNode shown = shown(runner.start(GraphFixtures.session(1, graph, new FakeFlags(), 1, 7)));
+        assertEquals("tavern", shown.node().id());
+        assertEquals(Optional.empty(), shown.providedText());
+    }
+
+    @Test
+    void refusedPickReRunsTextProvider() {
+        AtomicInteger calls = new AtomicInteger();
+        CompiledGraph graph = GraphFixtures.graph("tavern",
+                GraphFixtures.nodeWithTextProvider(
+                        "tavern",
+                        "Quiet night.",
+                        ctx -> Optional.of(Component.literal("Call " + calls.incrementAndGet())),
+                        null,
+                        List.of(GraphFixtures.grayed("Locked", GraphFixtures.NEVER, "Not yet", null))));
+        DialogueSession session = GraphFixtures.session(1, graph, new FakeFlags(), 1, 7);
+
+        PresentedNode first = shown(runner.start(session));
+        assertEquals(Optional.of("Call 1"), first.providedText().map(Component::getString));
+
+        PresentedNode afterRefused = shown(runner.choose(session, 0));
+        assertEquals(Optional.of("Call 2"), afterRefused.providedText().map(Component::getString));
     }
 }

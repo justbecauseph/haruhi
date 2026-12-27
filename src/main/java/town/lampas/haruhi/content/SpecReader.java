@@ -8,11 +8,12 @@ import net.minecraft.resources.Identifier;
 import town.lampas.haruhi.content.model.ActionSpec;
 import town.lampas.haruhi.content.model.ConditionSpec;
 import town.lampas.haruhi.content.model.ProviderSpec;
+import town.lampas.haruhi.content.model.TextProviderSpec;
 
 /**
- * Reads a condition, action or provider as written in the bundle: an object whose {@code type} names the registered
- * type and whose other keys are its arguments. The type is removed from the arguments. Nested specs stay JSON; the
- * type that owns them parses them.
+ * Reads a condition, action, choice provider or text provider as written in the bundle: an object whose {@code type}
+ * names the registered type and whose other keys are its arguments. The type is removed from the arguments. Nested
+ * specs stay JSON; the type that owns them parses them.
  */
 final class SpecReader {
     private SpecReader() {}
@@ -27,6 +28,10 @@ final class SpecReader {
 
     static DataResult<ProviderSpec> provider(JsonElement value) {
         return parts(value).map(parts -> new ProviderSpec(parts.type(), parts.args()));
+    }
+
+    static DataResult<TextProviderSpec> textProvider(JsonElement value) {
+        return parts(value).map(parts -> new TextProviderSpec(parts.type(), parts.args()));
     }
 
     private record Parts(Identifier type, JsonObject args) {}

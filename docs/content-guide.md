@@ -121,7 +121,8 @@ Rules that apply everywhere in the file:
   `selector` component lists the entities it matches, and an `nbt` component shows the data it names. Each part of a
   text resolves on its own: a part that cannot be resolved is sent as written, and a `score` whose name does not match
   exactly one entity shows nothing. Selector and nbt components run each time the node is shown, so keep their
-  selectors narrow. The entries of a choice provider are shown as the providing mod gives them, unresolved.
+  selectors narrow. Dynamic text from a `text_provider` and the entries of a choice provider are shown as the providing
+  mod gives them, unresolved.
 - Keys are snake_case, and an unknown key is an error at every level: bundle, NPC, graph, node, choice, router branch
   and the arguments of every built-in condition and action. A misspelt `only_if` fails validation instead of silently
   removing a gate. Types that other mods register decide for themselves which arguments they refuse.
@@ -227,7 +228,8 @@ There are three kinds of node:
 
 | Node field | Applies to | Default | Meaning |
 |---|---|---|---|
-| `text` | line, menu | required | What the speaker says. Text component. |
+| `text` | line, menu | required | What the speaker says. Text component. Used as the fallback when `text_provider` returns empty or fails. |
+| `text_provider` | line, menu | none | A text provider registered by another mod, written like an action: `{"type": "<id>", ...arguments}`. Supplies dynamic body text each time the node is shown; falls back to `text` when empty or on error. Haruhi registers none. |
 | `choices` | menu | none | Array of choices, shown in order. |
 | `next` | all | none | Node to move to on continue. On a menu it is used only when every choice is hidden. On a router it is used only when no branch can be picked. |
 | `random` | router | none | Array of branches, `{"node": "<id>", "weight": <whole number>, "only_if": [<conditions>]}`; `only_if` is optional. Each weight must be above 0, and the weights may add up to at most 2147483647. A branch's chance is its weight over the total weight of the branches that can be picked. |
@@ -556,10 +558,10 @@ What is checked:
 - `scale` is above 0 and at most 4.
 - Every reference resolves: an NPC's `dialogue` graph, a node's `speaker` NPC, the graph's `start`, every `next`,
   router branch and `haruhi:goto` node in the same graph, and every `haruhi:open` graph in the bundle.
-- Router rules: no `text` or `choices`, at least one branch, every weight above 0, weights adding up to at most
+- Router rules: no `text`, `text_provider` or `choices`, at least one branch, every weight above 0, weights adding up to at most
   2147483647, and a branch's `only_if` is a list of conditions. Every other node has `text`. Every choice has `text`
   or `provider`, and `when_unavailable` is `hidden` or `grayed_out`.
-- Every condition, action and provider type is registered, and its arguments parse by that type's rules, including
+- Every condition, action, choice provider and text provider type is registered, and its arguments parse by that type's rules, including
   nested conditions.
 - Every flag a condition or action uses is declared.
 - Every `haruhi:command` is on the allowlist.
