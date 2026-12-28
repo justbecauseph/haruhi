@@ -191,6 +191,22 @@ java {
 	targetCompatibility = JavaVersion.VERSION_25
 }
 
+jar {
+	def archiveName = project.base.archivesName.get()
+	inputs.property 'archivesName', archiveName
+	from('LICENSE') {
+		rename('LICENSE', "LICENSE_${archiveName}")
+	}
+}
+
+tasks.named('sourcesJar') {
+	def archiveName = project.base.archivesName.get()
+	inputs.property 'archivesName', archiveName
+	from('LICENSE') {
+		rename('LICENSE', "LICENSE_${archiveName}")
+	}
+}
+
 // Published to the JustBecause Maven repository (https://github.com/justbecauseph/maven) by
 // .github/workflows/release.yml. Minecraft 26.2 is not obfuscated, so the jar is used as built:
 // implementation "town.lampas:haruhi:<version>" from https://justbecauseph.github.io/maven.
@@ -210,8 +226,8 @@ publishing {
 
 				licenses {
 					license {
-						name = 'Mozilla Public License 2.0'
-						url = 'https://www.mozilla.org/MPL/2.0/'
+						name = 'Apache 2.0-NC License'
+						url = 'https://github.com/justbecauseph/haruhi/blob/main/LICENSE'
 					}
 				}
 

@@ -753,7 +753,7 @@ resolve against the project directory. What it writes and how it converts is in
 
 ```
 build.gradle, gradle.properties, settings.gradle   Loom build and pinned versions
-README.md, LICENSE                                 overview and the MPL-2.0 text
+README.md, LICENSE                                 overview and the Apache 2.0-NC text
 AGENTS.md                                          brief for coding agents
 docs/                                              these guides and bundle.schema.json (shipped in the jar, read by the schema tests)
 .github/workflows/release.yml                      publishes to the JustBecause Maven repository on a GitHub release
