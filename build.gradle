@@ -74,7 +74,7 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-def xaeroLibJar = layout.buildDirectory.file('extracted/xaerolib-fabric-26.2-1.8.5.jar')
+def xaeroLibJar = layout.buildDirectory.file('extracted/xaerolib.jar')
 
 dependencies {
 	compileOnly files(xaeroLibJar)
@@ -82,20 +82,21 @@ dependencies {
 }
 
 def extractXaeroLib = tasks.register('extractXaeroLib') {
-	inputs.files(configurations.compileClasspath)
+	inputs.files(configurations.compileClasspath.filter { it.name.startsWith('xaeros-world-map-') })
 	outputs.file(xaeroLibJar)
 	doLast {
-		def worldMap = configurations.compileClasspath.files.find {
+		def worldMap = inputs.files.files.find {
 			it.name == "xaeros-world-map-${project.xaero_world_map_version}.jar"
 		}
 		if (worldMap == null) {
 			throw new GradleException("Missing Xaero's World Map ${project.xaero_world_map_version} on compileClasspath")
 		}
-		def nestedName = 'META-INF/jars/xaerolib-fabric-26.2-1.8.5.jar'
 		new java.util.zip.ZipFile(worldMap).withCloseable { zip ->
-			def nested = zip.getEntry(nestedName)
+			def nested = zip.entries().toList().find {
+				it.name.startsWith('META-INF/jars/xaerolib-') && it.name.endsWith('.jar')
+			}
 			if (nested == null) {
-				throw new GradleException("Xaero's World Map is missing ${nestedName}")
+				throw new GradleException("Xaero's World Map has no nested META-INF/jars/xaerolib-*.jar")
 			}
 			def bytes = zip.getInputStream(nested).withCloseable { it.bytes }
 			xaeroLibJar.get().asFile.with { file ->
